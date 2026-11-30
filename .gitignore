@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# PyInstaller 빌드 산출물
+build/
+dist/
+*.spec
+RbxCopyCheck.exe
+
+# OS, 편집기
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 개인 설정 (API 키가 들어갈 수 있음)
+.env
+.claude/settings.local.json
