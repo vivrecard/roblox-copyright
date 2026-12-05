@@ -1,0 +1,79 @@
+"""rbxlx(XML) 파일에서 스크립트, 구조, 에셋 지문을 뽑는다."""
+import hashlib
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+
+SCRIPT_CLASSES = {"Script", "LocalScript", "ModuleScript"}
+TRIVIAL = {"Baseplate", "SpawnLocation", "Camera", "Terrain", "Workspace", "Lighting",
+           "ReplicatedStorage", "ServerStorage", "ServerScriptService", "StarterGui",
+           "StarterPack", "StarterPlayer", "StarterPlayerScripts", "StarterCharacterScripts",
+           "SoundService", "Players", "Chat", "Part", "Model", "Folder", "Script",
+           "LocalScript", "ModuleScript"}
+LUA_KW = set("""and break do else elseif end false for function if in local nil not or
+repeat return then true until while continue self game workspace script print wait task
+Instance Vector3 CFrame Color3 UDim2 Enum math string table pairs ipairs require""".split())
+K_RAW, K_SKEL = 5, 8
+TOKEN_RE = re.compile(r"[A-Za-z_]\w*|==|~=|<=|>=|\.\.\.?|[^\s\w]")
+
+
+def normalize(src):
+    src = re.sub(r"--\[(=*)\[.*?\]\1\]", " ", src, flags=re.S)
+    src = re.sub(r"--[^\n]*", " ", src)
+    src = re.sub(r"\[(=*)\[.*?\]\1\]|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", " S ", src, flags=re.S)
+    src = re.sub(r"\b\d+(?:\.\d+)?\b", " N ", src)
+    raw = TOKEN_RE.findall(src)
+    skel = ["I" if (t[0].isalpha() or t[0] == "_") and t not in LUA_KW and t not in ("S", "N") else t
+            for t in raw]
+    return raw, skel
+
+
+def shingles(tokens, k):
+    if len(tokens) < k:
+        return set()
+    return {int(hashlib.md5(" ".join(tokens[i:i + k]).encode()).hexdigest()[:12], 16)
+            for i in range(len(tokens) - k + 1)}
+
+
+def fingerprint(path):
+    p = Path(path)
+    with open(p, "rb") as f:
+        head = f.read(16)
+    if head.startswith(b"<roblox!"):
+        raise ValueError("바이너리 .rbxl / .rbxm 파일입니다.\n"
+                         "Roblox Studio에서 File > Save to File As... 로 들어가\n"
+                         "형식을 'Roblox XML Place (*.rbxlx)'로 저장한 뒤 다시 시도하세요.")
+    text = p.read_text(encoding="utf-8", errors="ignore")
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as e:
+        raise ValueError(f"파일을 읽을 수 없습니다 (XML 형식이 아님): {e}")
+
+    scripts, paths, texts = [], set(), []
+    stack = [(it, "") for it in root.findall("Item")]
+    while stack:
+        it, parent = stack.pop()
+        cls = it.get("class", "")
+        props = it.find("Properties")
+        name, source = cls, ""
+        if props is not None:
+            for el in props:
+                if el.get("name") == "Name":
+                    name = el.text or cls
+                elif el.get("name") == "Source":
+                    source = el.text or ""
+                elif el.get("name") == "Text" and el.text and len(texts) < 60:
+                    texts.append(el.text.strip())
+        cur = f"{parent}/{cls}:{name}"
+        if name not in TRIVIAL:
+            paths.add(cur)
+        if cls in SCRIPT_CLASSES and source.strip():
+            raw, skel = normalize(source)
+            scripts.append({"path": cur, "raw": sorted(shingles(raw, K_RAW)),
+                            "skel": sorted(shingles(skel, K_SKEL)), "source": source[:6000]})
+        stack.extend((c, cur) for c in it.findall("Item"))
+
+    assets = sorted(set(re.findall(r"(?:rbxassetid://|[?&]id=)(\d{5,})", text)))
+    return {"file": p.name, "scripts": scripts, "structure": sorted(paths), "assets": assets,
+            "texts": list(dict.fromkeys(t for t in texts if t))}
