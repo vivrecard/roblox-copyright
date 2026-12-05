@@ -1,0 +1,14 @@
+<roblox version="4">
+<Item class="Workspace"><Properties><string name="Name">Workspace</string></Properties><Item class="Model"><Properties><string name="Name">SlidingDoor</string></Properties><Item class="Script"><Properties><string name="Name">DoorScript</string><ProtectedString name="Source"><![CDATA[local door = script.Parent
+local TweenService = game:GetService("TweenService")
+local opened = false
+local info = TweenInfo.new(0.6)
+door.ClickDetector.MouseClick:Connect(function()
+    opened = not opened
+    local goal = {Transparency = opened and 0.8 or 0}
+    TweenService:Create(door, info, goal):Play()
+    door.CanCollide = not opened
+end)
+]]></ProtectedString></Properties></Item></Item></Item>
+<Item class="StarterGui"><Properties><string name="Name">StarterGui</string></Properties><Item class="ScreenGui"><Properties><string name="Name">HintGui</string></Properties><Item class="TextLabel"><Properties><string name="Name">Title</string><string name="Text">Click the door to open it</string></Properties></Item></Item></Item>
+</roblox>
