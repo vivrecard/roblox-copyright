@@ -1,0 +1,52 @@
+<roblox version="4">
+<Item class="Workspace"><Properties><string name="Name">Workspace</string></Properties><Item class="Model"><Properties><string name="Name">CoinSpawner</string></Properties><Item class="Script"><Properties><string name="Name">CoinScript</string><ProtectedString name="Source"><![CDATA[-- Coin spawner for Tower Tycoon
+local Players = game:GetService("Players")
+local coinTemplate = script.Parent:WaitForChild("Coin")
+local spawnDelay = 3
+local maxCoins = 25
+
+local function giveCoins(player, amount)
+    local stats = player:FindFirstChild("leaderstats")
+    if stats and stats:FindFirstChild("Coins") then
+        stats.Coins.Value = stats.Coins.Value + amount
+    end
+end
+
+local function spawnCoin(position)
+    local coin = coinTemplate:Clone()
+    coin.Position = position + Vector3.new(0, 4, 0)
+    coin.Parent = workspace
+    coin.Touched:Connect(function(hit)
+        local player = Players:GetPlayerFromCharacter(hit.Parent)
+        if player then
+            giveCoins(player, 10)
+            coin:Destroy()
+        end
+    end)
+end
+
+while true do
+    task.wait(spawnDelay)
+    if #workspace:GetChildren() < maxCoins then
+        spawnCoin(Vector3.new(math.random(-40, 40), 0, math.random(-40, 40)))
+    end
+end
+]]></ProtectedString></Properties></Item></Item><Item class="Model"><Properties><string name="Name">TycoonTower</string></Properties><Item class="Part"><Properties><string name="Name">GoldenFloor</string></Properties></Item></Item></Item>
+<Item class="ReplicatedStorage"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript"><Properties><string name="Name">ShopConfig</string><ProtectedString name="Source"><![CDATA[local ShopConfig = {}
+ShopConfig.Items = {
+    {Name = "Speed Boots", Price = 150, Icon = "rbxassetid://1234567890"},
+    {Name = "Golden Pickaxe", Price = 900, Icon = "rbxassetid://2345678901"},
+    {Name = "Rainbow Trail", Price = 2500, Icon = "rbxassetid://3456789012"},
+}
+function ShopConfig.GetPrice(itemName)
+    for _, entry in ipairs(ShopConfig.Items) do
+        if entry.Name == itemName then
+            return entry.Price
+        end
+    end
+    return nil
+end
+return ShopConfig
+]]></ProtectedString></Properties></Item></Item>
+<Item class="StarterGui"><Properties><string name="Name">StarterGui</string></Properties><Item class="ScreenGui"><Properties><string name="Name">ShopGui</string></Properties><Item class="TextLabel"><Properties><string name="Name">Title</string><string name="Text">Welcome to Tower Tycoon</string></Properties></Item></Item></Item>
+</roblox>
