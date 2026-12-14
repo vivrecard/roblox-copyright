@@ -1,0 +1,67 @@
+"""화면 스모크 테스트: 창이 오류 없이 만들어지고 닫히는지만 본다. 화면이 없는 환경(CI)에서는 건너뛴다."""
+import time
+import tkinter as tk
+
+import pytest
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    from rbxcopycheck import config, storage
+    from rbxcopycheck.ui import app as app_mod
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "CFG_FILE", tmp_path / "config.json")
+    for mod in (storage, app_mod):
+        monkeypatch.setattr(mod, "DB_DIR", tmp_path / "originals")
+    # Windows에서 Tk 초기화가 가끔 라이브러리 파일을 못 읽어 실패한다. 화면이 없는 것과 구분하려고 다시 시도한다.
+    for attempt in range(3):
+        try:
+            a = app_mod.App()
+            break
+        except tk.TclError:
+            time.sleep(0.2)
+    else:
+        pytest.skip("화면을 열 수 없는 환경")
+    a.withdraw()
+    yield a
+    a.destroy()
+
+
+def web_item(**target):
+    return {"type": "web", "label": "T", "target": {"name": "T", **target},
+            "orig": {"name": "O", "url": "https://www.roblox.com/games/1"},
+            "rows": [{"orig": "O", "score": 0.8, "res": {"name": 0.9, "desc": 0.7}}]}
+
+
+def test_main_window_builds(app):
+    from rbxcopycheck.config import APP_NAME
+    app.update_idletasks()
+    assert APP_NAME in app.title()
+    assert app.listbox.size() == 0
+    assert app.pct.cget("text") == "--%"
+
+
+def test_web_original_appears_in_list(app):
+    key = app.save_web_original({"kind": "web", "source": "steam", "name": "Lethal: Game?", "url": "u"})
+    assert key == "Lethal_ Game_"
+    assert app.listbox.get(0) == "[Steam] Lethal_ Game_"
+
+
+def test_dialogs_open_and_close(app):
+    from rbxcopycheck.ui.add_dialog import AddDialog
+    from rbxcopycheck.ui.batch_dialog import BatchDialog
+    from rbxcopycheck.ui.report_dialog import ReportDialog
+    for dlg in (AddDialog(app), BatchDialog(app), ReportDialog(app, web_item(url="https://www.roblox.com/games/2"))):
+        dlg.update_idletasks()
+        dlg.destroy()
+
+
+def test_report_buttons_locked_until_confirmed(app):
+    from rbxcopycheck.ui.report_dialog import ReportDialog
+    dlg = ReportDialog(app, web_item())
+    assert all(b.instate(["disabled"]) for b in dlg.btns)
+    dlg.ok.set(True)
+    dlg._gate()
+    assert dlg.btns[0].instate(["!disabled"])
+    assert dlg.btns[5].instate(["disabled"]), "메일 앱 열기는 권리자 선택 시에만 켜진다"
+    dlg.destroy()
