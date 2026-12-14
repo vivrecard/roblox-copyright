@@ -1,4 +1,5 @@
 """화면 스모크 테스트: 창이 오류 없이 만들어지고 닫히는지만 본다. 화면이 없는 환경(CI)에서는 건너뛴다."""
+import time
 import tkinter as tk
 
 import pytest
@@ -12,9 +13,14 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CFG_FILE", tmp_path / "config.json")
     for mod in (storage, app_mod):
         monkeypatch.setattr(mod, "DB_DIR", tmp_path / "originals")
-    try:
-        a = app_mod.App()
-    except tk.TclError:
+    # Windows에서 Tk 초기화가 가끔 라이브러리 파일을 못 읽어 실패한다. 화면이 없는 것과 구분하려고 다시 시도한다.
+    for attempt in range(3):
+        try:
+            a = app_mod.App()
+            break
+        except tk.TclError:
+            time.sleep(0.2)
+    else:
         pytest.skip("화면을 열 수 없는 환경")
     a.withdraw()
     yield a
