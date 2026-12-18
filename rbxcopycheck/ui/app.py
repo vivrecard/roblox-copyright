@@ -126,6 +126,9 @@ class App(tk.Tk):
         if not name:
             return
         name = re.sub(r'[\\/:*?"<>|]', "_", name.strip())
+        if (DB_DIR / f"{name}.json").exists() and not messagebox.askyesno(
+                "덮어쓰기", f"'{name}' 원작이 이미 있습니다. 덮어쓸까요?", parent=self):
+            return
         try:
             fp = fingerprint(f)
         except Exception as e:
