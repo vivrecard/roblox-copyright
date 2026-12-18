@@ -1,13 +1,12 @@
 """아이콘 이미지 유사도 (Pillow가 있을 때만 동작)."""
 import io
-import urllib.request
 
 try:
     from PIL import Image
 except Exception:  # Pillow가 없으면 아이콘 이미지 비교만 꺼진다
     Image = None
 
-from ..net.http import WEB_UA, safe_url, throttle
+from ..net.http import open_safe
 from ..net.roblox import roblox_icon_url
 
 
@@ -35,10 +34,7 @@ def image_similarity(a, b):
 
 
 def fetch_image(url, limit=3_000_000):
-    safe_url(url)
-    throttle()
-    req = urllib.request.Request(url, headers={**WEB_UA, "accept": "image/*"})
-    with urllib.request.urlopen(req, timeout=15) as r:
+    with open_safe(url, "image/*") as r:
         data = r.read(limit)
     im = Image.open(io.BytesIO(data))
     im.load()
