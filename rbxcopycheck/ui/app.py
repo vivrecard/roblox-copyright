@@ -124,9 +124,13 @@ class App(tk.Tk):
             return
         name = simpledialog.askstring("원작 이름", "이 원작의 이름을 입력하세요:",
                                       initialvalue=Path(f).stem, parent=self)
-        if not name:
+        if name is None:
             return
-        name = re.sub(r'[\\/:*?"<>|]', "_", name.strip())
+        name = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", name.strip()).strip(" .")
+        if not name:
+            # 공백만 넣으면 '.json' 파일이 생겨 목록에 빈 줄로 보이고 지울 수도 없었다
+            messagebox.showerror("이름 필요", "원작 이름을 한 글자 이상 입력하세요.", parent=self)
+            return
         if (DB_DIR / f"{name}.json").exists() and not messagebox.askyesno(
                 "덮어쓰기", f"'{name}' 원작이 이미 있습니다. 덮어쓸까요?", parent=self):
             return
