@@ -240,7 +240,7 @@ class App(tk.Tk):
         self.btn_scan.state(["disabled"])
         self.status.config(text="분석 중...")
         self.out.delete("1.0", "end")
-        self.ai_lbl.config(text="")
+        self._clear_result("분석 중...")
         threading.Thread(target=self._worker, args=(f, self.use_ai.get(), self._cfg_snapshot()), daemon=True).start()
 
     def _worker(self, path, use_ai, cfg):
@@ -282,9 +282,17 @@ class App(tk.Tk):
         except Exception as e:
             self.after(0, self._fail, str(e))
 
+    def _clear_result(self, why):
+        """이전 검사 결과를 지운다. 오류가 나도 직전 파일의 숫자가 남아 있으면 이번 결과로 오해한다"""
+        self.pct.config(text="--%")
+        self.verd.config(text=why)
+        self.bar["value"] = 0
+        self.ai_lbl.config(text="")
+
     def _fail(self, msg):
         self.btn_scan.state(["!disabled"])
         self.status.config(text="오류")
+        self._clear_result("분석하지 못했습니다. 오류 내용을 확인하고 다른 파일을 선택하세요")
         messagebox.showerror("오류", msg)
 
     def _show(self, sub, results, cross, ident, notice=None, webs=None, item=None):

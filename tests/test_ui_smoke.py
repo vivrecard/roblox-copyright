@@ -86,3 +86,16 @@ def test_status_notice_is_fully_visible(app):
     app.update()
     assert app.status.winfo_width() >= app.status.winfo_reqwidth()
     assert app.status.winfo_x() == 0, "안내 문구는 창 왼쪽 끝에서 시작해야 한다"
+
+
+def test_failed_scan_clears_previous_result(app, monkeypatch):
+    """B11: 검사가 오류로 끝나도 큰 숫자 칸에 직전 파일의 결과가 그대로 남던 버그"""
+    from rbxcopycheck.ui import app as app_mod
+    monkeypatch.setattr(app_mod.messagebox, "showerror", lambda *a, **k: None)
+    app.pct.config(text="6.2%")
+    app.verd.config(text="가장 유사한 원작: 원작  |  판정: 낮음")
+    app.bar["value"] = 6.2
+    app._fail("파일을 읽을 수 없습니다")
+    assert app.pct.cget("text") == "--%"
+    assert "낮음" not in app.verd.cget("text")
+    assert float(app.bar["value"]) == 0
