@@ -78,3 +78,11 @@ def test_file_original_is_not_overwritten_without_consent(app, fx, monkeypatch):
     monkeypatch.setattr(app_mod.messagebox, "askyesno", lambda *a, **k: False)
     app.add_original_file()
     assert '"old"' in target.read_text(encoding="utf-8")
+
+
+def test_status_notice_is_fully_visible(app):
+    """맨 아래 안내 문구가 오른쪽 영역 밑의 좁은 자리에 들어가 잘려 보이던 버그"""
+    app.deiconify()
+    app.update()
+    assert app.status.winfo_width() >= app.status.winfo_reqwidth()
+    assert app.status.winfo_x() == 0, "안내 문구는 창 왼쪽 끝에서 시작해야 한다"

@@ -94,7 +94,8 @@ class App(tk.Tk):
         self.out.tag_configure("head", font=("Helvetica", 11, "bold"))
         self.status = ttk.Label(self, text="자동 분석은 참고 지표입니다. 최종 판단은 사람이 확인하세요.",
                                 relief="sunken", anchor="w")
-        self.status.pack(side="bottom", fill="x")
+        # 왼쪽 목록과 오른쪽 영역보다 먼저 자리를 잡아야 창 전체 너비를 쓴다. 나중에 배치하면 남은 좁은 칸에 들어가 잘린다
+        self.status.pack(side="bottom", fill="x", before=left)
 
     # ---- 원작 관리
     def refresh_list(self):
