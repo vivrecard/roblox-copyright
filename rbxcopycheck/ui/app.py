@@ -16,7 +16,7 @@ from ..engine.fingerprint import fingerprint
 from ..evidence.candidates import find_candidates
 from ..evidence.facts import facts_lines, file_facts
 from ..evidence.strength import banner_for
-from ..storage import load_db, split_db
+from ..storage import load_db, original_key, split_db
 from ..webview.browser import GW
 from .add_dialog import AddDialog
 from .batch_dialog import BatchDialog
@@ -109,10 +109,7 @@ class App(tk.Tk):
         AddDialog(self)
 
     def save_web_original(self, rec):
-        base = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", rec.get("name") or "원작").strip()[:60] or "원작"
-        key, db = base, load_db()
-        if key in db and db[key].get("url") != rec.get("url"):
-            key = f"{base}_{rec.get('universeId') or abs(hash(rec.get('url', ''))) % 100000}"
+        key = original_key(rec, load_db())
         DB_DIR.mkdir(parents=True, exist_ok=True)
         (DB_DIR / f"{key}.json").write_text(json.dumps(rec), encoding="utf-8")
         self.refresh_list()
