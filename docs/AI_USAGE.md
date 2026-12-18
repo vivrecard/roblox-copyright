@@ -7,7 +7,7 @@
 | 누가 | 도구 | 용도 |
 |---|---|---|
 | 강준혁 | Claude (Claude Opus 5.5) | v1.0 ~ v1.7 원본 기능 구현. 12개 턴 중 기능 턴(2, 4, 6, 8, 10턴)의 커밋, 푸시, PR |
-| RatItBe | Claude Code 데스크톱 앱 (Claude Fable 5.2, Claude Opus 5.5) | 원본 분석, 모듈 분리 계획, 테스트, 버그 재현과 수정, 문서, PR 생성과 병합 |
+| RatItBe | Claude Code 데스크톱 앱 (Claude Opus 5.5) | 원본 분석, 모듈 분리 계획, 테스트, 버그 재현과 수정, 문서, PR 생성과 병합 |
 | 공통 | `CLAUDE.md` | 저장소 지침. 협업 규칙, 글쓰기 규칙, 구조, 설계 원칙을 AI에게 알려 줌 |
 | 공통 | Skill (`.claude/skills/commit-convention`) | 커밋, 브랜치, PR 문구를 규칙에 맞게 쓰고 검사하는 절차 |
 | 제품 기능 | 앱 안의 AI: Ollama 로컬 모델, Claude API | 원작 대조와 알려진 게임 식별 |
