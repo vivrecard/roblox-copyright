@@ -15,6 +15,14 @@ LUA_KW = set("""and break do else elseif end false for function if in local nil 
 repeat return then true until while continue self game workspace script print wait task
 Instance Vector3 CFrame Color3 UDim2 Enum math string table pairs ipairs require""".split())
 K_RAW, K_SKEL = 5, 8
+ASSET_RE = re.compile(r"(?:rbxassetid://|[?&]id=)(\d{5,})")
+
+
+def is_default_named(cls, name):
+    """Studio가 붙인 기본 이름 그대로인 오브젝트인지. 서비스(TextChatService 등)와
+    새 템플릿의 Sky, Atmosphere, Bloom(BloomEffect) 같은 요소는 어느 게임에나 똑같이 있어
+    복제의 근거가 되지 못한다."""
+    return name == cls or cls == f"{name}Effect"
 TOKEN_RE = re.compile(r"[A-Za-z_]\w*|==|~=|<=|>=|\.\.\.?|[^\s\w]")
 
 
@@ -50,7 +58,7 @@ def fingerprint(path):
     except ET.ParseError as e:
         raise ValueError(f"파일을 읽을 수 없습니다 (XML 형식이 아님): {e}")
 
-    scripts, paths, texts = [], set(), []
+    scripts, paths, texts, assets = [], set(), [], set()
     stack = [(it, "") for it in root.findall("Item")]
     while stack:
         it, parent = stack.pop()
@@ -66,14 +74,16 @@ def fingerprint(path):
                 elif el.get("name") == "Text" and el.text and len(texts) < 60:
                     texts.append(el.text.strip())
         cur = f"{parent}/{cls}:{name}"
-        if name not in TRIVIAL:
+        template = is_default_named(cls, name) and cls not in SCRIPT_CLASSES
+        if name not in TRIVIAL and not template:
             paths.add(cur)
+        if props is not None and not template:
+            assets.update(ASSET_RE.findall(ET.tostring(props, encoding="unicode")))
         if cls in SCRIPT_CLASSES and source.strip():
             raw, skel = normalize(source)
             scripts.append({"path": cur, "raw": sorted(shingles(raw, K_RAW)),
                             "skel": sorted(shingles(skel, K_SKEL)), "source": source[:6000]})
         stack.extend((c, cur) for c in it.findall("Item"))
 
-    assets = sorted(set(re.findall(r"(?:rbxassetid://|[?&]id=)(\d{5,})", text)))
-    return {"file": p.name, "scripts": scripts, "structure": sorted(paths), "assets": assets,
+    return {"file": p.name, "scripts": scripts, "structure": sorted(paths), "assets": sorted(assets),
             "texts": list(dict.fromkeys(t for t in texts if t))}
