@@ -23,11 +23,11 @@ def image_similarity(a, b):
     prep = lambda im, size: _center_square(im.convert("L")).resize(size)
 
     def dhash(im):
-        px = list(prep(im, (9, 8)).getdata())
+        px = list(prep(im, (9, 8)).tobytes())
         return [1 if px[r * 9 + i] > px[r * 9 + i + 1] else 0 for r in range(8) for i in range(8)]
     ha, hb = dhash(a), dhash(b)
     hs = 1 - sum(x != y for x, y in zip(ha, hb)) / 64
-    pa, pb = list(prep(a, (16, 16)).getdata()), list(prep(b, (16, 16)).getdata())
+    pa, pb = list(prep(a, (16, 16)).tobytes()), list(prep(b, (16, 16)).tobytes())
     ps = 1 - (sum(abs(x - y) for x, y in zip(pa, pb)) / len(pa)) / 255
     adj_h, adj_p = max(0.0, (hs - 0.5) / 0.5), max(0.0, (ps - 0.75) / 0.25)
     return {"hash": hs, "pixel": ps, "score": (adj_h + adj_p) / 2}

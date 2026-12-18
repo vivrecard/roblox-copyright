@@ -1,3 +1,5 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# 우리 코드가 곧 사라질 API를 쓰면 테스트에서 바로 알 수 있게 한다
+filterwarnings = ["error::DeprecationWarning:rbxcopycheck"]
