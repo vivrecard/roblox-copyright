@@ -1,4 +1,5 @@
 """두 지문을 비교해 복제율을 계산한다. 코드 50% + 구조 30% + 에셋 20%."""
+from collections import Counter
 
 def contain(a, b):
     return None if not a else len(a & b) / len(a)
@@ -21,15 +22,24 @@ def compare(sub, org):
     total = sum(w for _, w in used)
     score = sum(v * w for v, w in used) / total if total else 0.0
 
+    # 조각마다 그 조각을 가진 원작 스크립트 번호를 한 번만 모아 둔다.
+    # 스크립트마다 원작 스크립트 전부와 집합을 새로 만들어 겹쳐 보면 스크립트 수의 제곱만큼 느려진다
+    index = {}
+    for j, o in enumerate(org["scripts"]):
+        for sh in set(o["raw"]):
+            index.setdefault(sh, []).append(j)
     pairs = []
     for s in sub["scripts"]:
         ss = set(s["raw"])
         if not ss:
             continue
-        best = max(((len(ss & set(o["raw"])) / len(ss), o) for o in org["scripts"]),
-                   key=lambda x: x[0], default=(0, None))
-        if best[1] and best[0] >= 0.3:
-            pairs.append((best[0], s, best[1]))
+        hits = Counter(j for sh in ss for j in index.get(sh, ()))
+        if not hits:
+            continue
+        top = max(hits.values())
+        j = min(k for k, v in hits.items() if v == top)  # 동점이면 앞선 원작 스크립트 (이전 방식과 같음)
+        if top / len(ss) >= 0.3:
+            pairs.append((top / len(ss), s, org["scripts"][j]))
     pairs.sort(key=lambda x: -x[0])
     return {"score": score, "code": code, "structure": struct, "assets": asset, "pairs": pairs[:5]}
 
