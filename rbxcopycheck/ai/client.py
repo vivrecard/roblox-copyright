@@ -13,6 +13,16 @@ def _claude_key(cfg):
     return cfg.get("api_key") or os.environ.get("ANTHROPIC_API_KEY", "")
 
 
+def _claude_hint(code):
+    if code in (401, 403):
+        return "API 키를 확인하세요"
+    if code == 429:
+        return "요청 한도를 넘었습니다. 잠시 후 다시 시도하세요"
+    if code >= 500:
+        return "Claude 서버가 혼잡합니다. 잠시 후 다시 시도하세요"
+    return "요청을 처리하지 못했습니다"
+
+
 def ai_ready(cfg):
     """(사용 가능 여부, 안내 메시지)"""
     if cfg.get("backend", "local") == "claude":
@@ -38,7 +48,7 @@ def ai_call(cfg, prompt, max_tokens=900):
             with urllib.request.urlopen(req, timeout=90) as r:
                 return json.loads(r.read())["content"][0]["text"]
         except urllib.error.HTTPError as e:
-            return f"(Claude 호출 실패: HTTP {e.code} - API 키를 확인하세요)"
+            return f"(Claude 호출 실패: HTTP {e.code} - {_claude_hint(e.code)})"
         except Exception as e:
             return f"(Claude 호출 실패: {e})"
     try:
