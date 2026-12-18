@@ -66,3 +66,18 @@ def test_claude_error_message_matches_cause(monkeypatch, code, hint, key_blamed)
     msg = client.ai_call({"backend": "claude", "api_key": "k"}, "hi")
     assert f"HTTP {code}" in msg and hint in msg
     assert ("API 키" in msg) is key_blamed
+
+
+def test_claude_api_call_is_throttled(monkeypatch):
+    """N7: Claude API 호출이 요청 간격 제한을 거치지 않던 문제"""
+    import urllib.request
+    from rbxcopycheck.ai import client
+    from rbxcopycheck.net import http
+    calls = []
+    monkeypatch.setattr(http, "throttle", lambda: calls.append(1))
+    def offline(*a, **k):
+        raise OSError("오프라인")
+    monkeypatch.setattr(urllib.request, "urlopen", offline)
+    out = client.ai_call({"backend": "claude", "api_key": "test"}, "안녕")
+    assert "Claude 호출 실패" in out
+    assert calls == [1]

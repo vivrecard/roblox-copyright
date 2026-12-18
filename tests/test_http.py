@@ -65,3 +65,32 @@ def test_redirect_to_internal_address_is_blocked(monkeypatch):
     finally:
         srv.shutdown()
     assert hits == ["/start"]
+
+
+def test_redirect_hop_is_throttled(monkeypatch):
+    """N7: 리다이렉트로 넘어가는 두 번째 요청은 요청 간격 제한을 거치지 않던 문제"""
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/start":
+                self.send_response(302)
+                self.send_header("Location", "/next")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"ok")
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    calls = []
+    monkeypatch.setattr(http, "safe_url", lambda url: None)
+    monkeypatch.setattr(http, "throttle", lambda: calls.append(1))
+    try:
+        http.fetch_page_text(f"http://127.0.0.1:{srv.server_address[1]}/start")
+    finally:
+        srv.shutdown()
+    assert len(calls) == 2, "처음 요청과 리다이렉트 요청 모두 throttle()을 거쳐야 한다"
