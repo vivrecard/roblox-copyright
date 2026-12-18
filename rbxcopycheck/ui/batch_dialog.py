@@ -233,7 +233,11 @@ class BatchDialog(tk.Toplevel):
                 t = fingerprint(item["path"]) if item["type"] == "file" else item["rec"]
                 out = check_target(t, db, cfg if use_ai else None, ai_min)
             except urllib.error.HTTPError as e:
-                note = " (요청 제한으로 중단)" if e.code == 429 else ""
+                if e.code == 429:   # 서버가 막았으면 남은 항목은 보내지 않는다
+                    note = f" ({i}번째에서 요청 제한으로 중단, 잠시 후 다시 시도하세요)"
+                    break
+                results.append({"label": item["label"], "type": item["type"], "error": f"HTTP {e.code}",
+                                "rows": [], "score": 0.0})
                 continue
             except Exception as e:
                 results.append({"label": item["label"], "type": item["type"], "error": str(e), "rows": [], "score": 0.0})
