@@ -65,3 +65,24 @@ def test_report_buttons_locked_until_confirmed(app):
     assert dlg.btns[0].instate(["!disabled"])
     assert dlg.btns[5].instate(["disabled"]), "메일 앱 열기는 권리자 선택 시에만 켜진다"
     dlg.destroy()
+
+
+def test_file_original_is_not_overwritten_without_consent(app, fx, monkeypatch):
+    """같은 이름의 원작이 있으면 묻지도 않고 덮어쓰던 버그"""
+    from rbxcopycheck.ui import app as app_mod
+    target = app_mod.DB_DIR / "원작.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text('{"kind": "web", "name": "old"}', encoding="utf-8")
+    monkeypatch.setattr(app_mod.filedialog, "askopenfilename", lambda **k: str(fx("original.rbxlx")))
+    monkeypatch.setattr(app_mod.simpledialog, "askstring", lambda *a, **k: "원작")
+    monkeypatch.setattr(app_mod.messagebox, "askyesno", lambda *a, **k: False)
+    app.add_original_file()
+    assert '"old"' in target.read_text(encoding="utf-8")
+
+
+def test_status_notice_is_fully_visible(app):
+    """맨 아래 안내 문구가 오른쪽 영역 밑의 좁은 자리에 들어가 잘려 보이던 버그"""
+    app.deiconify()
+    app.update()
+    assert app.status.winfo_width() >= app.status.winfo_reqwidth()
+    assert app.status.winfo_x() == 0, "안내 문구는 창 왼쪽 끝에서 시작해야 한다"

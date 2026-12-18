@@ -16,7 +16,7 @@ from ..engine.fingerprint import fingerprint
 from ..evidence.candidates import find_candidates
 from ..evidence.facts import facts_lines, file_facts
 from ..evidence.strength import banner_for
-from ..storage import load_db, split_db
+from ..storage import load_db, original_key, split_db
 from ..webview.browser import GW
 from .add_dialog import AddDialog
 from .batch_dialog import BatchDialog
@@ -94,7 +94,8 @@ class App(tk.Tk):
         self.out.tag_configure("head", font=("Helvetica", 11, "bold"))
         self.status = ttk.Label(self, text="자동 분석은 참고 지표입니다. 최종 판단은 사람이 확인하세요.",
                                 relief="sunken", anchor="w")
-        self.status.pack(side="bottom", fill="x")
+        # 왼쪽 목록과 오른쪽 영역보다 먼저 자리를 잡아야 창 전체 너비를 쓴다. 나중에 배치하면 남은 좁은 칸에 들어가 잘린다
+        self.status.pack(side="bottom", fill="x", before=left)
 
     # ---- 원작 관리
     def refresh_list(self):
@@ -109,10 +110,7 @@ class App(tk.Tk):
         AddDialog(self)
 
     def save_web_original(self, rec):
-        base = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", rec.get("name") or "원작").strip()[:60] or "원작"
-        key, db = base, load_db()
-        if key in db and db[key].get("url") != rec.get("url"):
-            key = f"{base}_{rec.get('universeId') or abs(hash(rec.get('url', ''))) % 100000}"
+        key = original_key(rec, load_db())
         DB_DIR.mkdir(parents=True, exist_ok=True)
         (DB_DIR / f"{key}.json").write_text(json.dumps(rec), encoding="utf-8")
         self.refresh_list()
@@ -129,6 +127,9 @@ class App(tk.Tk):
         if not name:
             return
         name = re.sub(r'[\\/:*?"<>|]', "_", name.strip())
+        if (DB_DIR / f"{name}.json").exists() and not messagebox.askyesno(
+                "덮어쓰기", f"'{name}' 원작이 이미 있습니다. 덮어쓸까요?", parent=self):
+            return
         try:
             fp = fingerprint(f)
         except Exception as e:

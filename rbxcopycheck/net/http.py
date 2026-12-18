@@ -58,10 +58,26 @@ def html_to_text(raw):
     return title, text[:3000]
 
 
-def fetch_page_text(url):
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """리다이렉트로 넘어가는 주소도 매번 검사한다 (외부 주소가 내부망으로 넘기는 경우 차단)"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        safe_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_SafeRedirect)
+
+
+def open_safe(url, accept, timeout=15):
+    """사용자가 준 임의의 주소는 반드시 이 함수로 연다"""
     safe_url(url)
     throttle()
-    req = urllib.request.Request(url, headers={**WEB_UA, "accept": "text/html,*/*"})
-    with urllib.request.urlopen(req, timeout=15) as r:
+    req = urllib.request.Request(url, headers={**WEB_UA, "accept": accept})
+    return _OPENER.open(req, timeout=timeout)
+
+
+def fetch_page_text(url):
+    with open_safe(url, "text/html,*/*") as r:
         raw = r.read(400_000).decode("utf-8", errors="ignore")
     return html_to_text(raw)

@@ -13,7 +13,7 @@ from ..net.roblox import is_roblox_game_url, roblox_from_url, roblox_search
 from ..similarity.meta import orig_profile, same_game
 from ..storage import load_db
 from .report_dialog import ReportDialog
-from .video_dialog import PlayCompareDialog
+from .video_dialog import VideoCompareDialog
 
 
 class BatchDialog(tk.Toplevel):
@@ -233,7 +233,11 @@ class BatchDialog(tk.Toplevel):
                 t = fingerprint(item["path"]) if item["type"] == "file" else item["rec"]
                 out = check_target(t, db, cfg if use_ai else None, ai_min)
             except urllib.error.HTTPError as e:
-                note = " (요청 제한으로 중단)" if e.code == 429 else ""
+                if e.code == 429:   # 서버가 막았으면 남은 항목은 보내지 않는다
+                    note = f" ({i}번째에서 요청 제한으로 중단, 잠시 후 다시 시도하세요)"
+                    break
+                results.append({"label": item["label"], "type": item["type"], "error": f"HTTP {e.code}",
+                                "rows": [], "score": 0.0})
                 continue
             except Exception as e:
                 results.append({"label": item["label"], "type": item["type"], "error": str(e), "rows": [], "score": 0.0})
@@ -315,7 +319,7 @@ class BatchDialog(tk.Toplevel):
         if not r.get("rows") or not r.get("orig"):
             messagebox.showinfo("안내", "비교할 원작이 있는 항목만 영상 대조를 할 수 있어요.", parent=self)
             return
-        PlayCompareDialog(self.app, r, on_apply=lambda: self._refresh(idx))
+        VideoCompareDialog(self.app, r, on_apply=lambda: self._refresh(idx))
 
     def _refresh(self, idx):
         r = self.results[idx]

@@ -9,7 +9,7 @@ def strength(item):
     if not rows:
         return "low", []
     sc = rows[0]["score"]
-    if item.get("type") == "file":
+    if item.get("type") == "file" and rows[0].get("mode", "코드").startswith("코드"):
         lvl = "high" if sc >= HIGH_FILE else "mid" if sc >= 0.3 else "low"
         return lvl, ([f"코드, 구조, 에셋 종합 {sc*100:.0f}%"] if lvl != "low" else [])
     d, f, pe = rows[0]["res"], item.get("facts") or {}, item.get("play_evidence") or {}

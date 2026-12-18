@@ -71,9 +71,6 @@ class VideoCompareDialog:
                               "orig_url": yt_time_url(vids["orig"]["url"], ot), "target_url": yt_time_url(vids["target"]["url"], tt)})
         idx = [i for i in ev.get("checked_idx", []) if isinstance(i, int) and 0 <= i < len(CHECKLIST)]
         it["play_evidence"] = {"videos": vids, "marks": marks, "checked": [CHECKLIST[i] for i in idx], "checked_idx": idx,
-                               "note": str(ev.get("note") or "")[:500], "scenes": [], "mean": None}
+                               "note": str(ev.get("note") or "")[:500]}
         if self.on_apply:
             self.on_apply()
-
-
-PlayCompareDialog = VideoCompareDialog

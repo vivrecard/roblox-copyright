@@ -90,3 +90,12 @@ def test_find_candidates_dedupes_and_reports_errors(monkeypatch):
         raise OSError
     monkeypatch.setattr(candidates, "roblox_search", boom)
     assert candidates.find_candidates({"file": "Tower.rbxlx", "texts": []}) == ([], "error")
+
+
+def test_file_matched_by_public_info_is_not_judged_as_code():
+    """파일을 공개 정보 원작과 이름으로만 비교했는데 '코드 종합 점수'로 판정하던 버그"""
+    item = {"type": "file", "rows": [{"orig": "원작", "score": 0.6, "mode": "공개 정보(이름, 설명)",
+                                      "res": {"name": 1.0, "desc": None}}]}
+    lvl, why = strength(item)
+    assert lvl == "mid"
+    assert not any("코드" in w for w in why)

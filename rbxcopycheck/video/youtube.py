@@ -16,11 +16,5 @@ def yt_time_url(url, t):
     return f"https://www.youtube.com/watch?v={vid}&t={int(max(0, float(t)))}s" if vid else (url or "")
 
 
-def fmt_time(t):
-    m, s = divmod(int(max(0, float(t))), 60)
-    h, m = divmod(m, 60)
-    return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
-
-
 def youtube_search_url(q):
     return "https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": q, "hl": "ko"})

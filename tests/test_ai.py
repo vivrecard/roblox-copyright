@@ -1,3 +1,7 @@
+import urllib.error
+
+import pytest
+
 from rbxcopycheck.ai import client, ollama, prompts
 
 
@@ -50,3 +54,15 @@ def test_identify_prompt_local_cannot_add_outside_candidates(monkeypatch, prints
     prompts.ai_identify({"backend": "claude"}, prints["copy"], cands)
     assert "'[AI 지식 기반]' 표시" not in seen[0] and "'[AI 지식 기반]' 표시" in seen[1]
     assert all("[후보 1]" in p for p in seen)
+
+
+@pytest.mark.parametrize("code,hint,key_blamed", [
+    (401, "API 키", True), (429, "요청 한도", False), (529, "혼잡", False), (400, "처리하지 못했습니다", False)])
+def test_claude_error_message_matches_cause(monkeypatch, code, hint, key_blamed):
+    """어떤 HTTP 오류든 'API 키를 확인하세요'라고 안내하던 버그"""
+    def failing(req, timeout=0):
+        raise urllib.error.HTTPError("https://example.invalid", code, "error", None, None)
+    monkeypatch.setattr(client.urllib.request, "urlopen", failing)
+    msg = client.ai_call({"backend": "claude", "api_key": "k"}, "hi")
+    assert f"HTTP {code}" in msg and hint in msg
+    assert ("API 키" in msg) is key_blamed
