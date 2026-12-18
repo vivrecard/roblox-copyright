@@ -63,6 +63,7 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         safe_url(newurl)
+        throttle()  # 리다이렉트도 상대 서버에 보내는 새 요청이다
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 

@@ -124,9 +124,13 @@ class App(tk.Tk):
             return
         name = simpledialog.askstring("원작 이름", "이 원작의 이름을 입력하세요:",
                                       initialvalue=Path(f).stem, parent=self)
-        if not name:
+        if name is None:
             return
-        name = re.sub(r'[\\/:*?"<>|]', "_", name.strip())
+        name = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", name.strip()).strip(" .")
+        if not name:
+            # 공백만 넣으면 '.json' 파일이 생겨 목록에 빈 줄로 보이고 지울 수도 없었다
+            messagebox.showerror("이름 필요", "원작 이름을 한 글자 이상 입력하세요.", parent=self)
+            return
         if (DB_DIR / f"{name}.json").exists() and not messagebox.askyesno(
                 "덮어쓰기", f"'{name}' 원작이 이미 있습니다. 덮어쓸까요?", parent=self):
             return
@@ -240,7 +244,7 @@ class App(tk.Tk):
         self.btn_scan.state(["disabled"])
         self.status.config(text="분석 중...")
         self.out.delete("1.0", "end")
-        self.ai_lbl.config(text="")
+        self._clear_result("분석 중...")
         threading.Thread(target=self._worker, args=(f, self.use_ai.get(), self._cfg_snapshot()), daemon=True).start()
 
     def _worker(self, path, use_ai, cfg):
@@ -282,9 +286,17 @@ class App(tk.Tk):
         except Exception as e:
             self.after(0, self._fail, str(e))
 
+    def _clear_result(self, why):
+        """이전 검사 결과를 지운다. 오류가 나도 직전 파일의 숫자가 남아 있으면 이번 결과로 오해한다"""
+        self.pct.config(text="--%")
+        self.verd.config(text=why)
+        self.bar["value"] = 0
+        self.ai_lbl.config(text="")
+
     def _fail(self, msg):
         self.btn_scan.state(["!disabled"])
         self.status.config(text="오류")
+        self._clear_result("분석하지 못했습니다. 오류 내용을 확인하고 다른 파일을 선택하세요")
         messagebox.showerror("오류", msg)
 
     def _show(self, sub, results, cross, ident, notice=None, webs=None, item=None):

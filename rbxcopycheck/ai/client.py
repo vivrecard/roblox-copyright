@@ -4,6 +4,7 @@ import os
 import urllib.error
 import urllib.request
 
+from ..net import http as net_http
 from .ollama import DEFAULT_LOCAL_MODEL, has_model, ollama_chat, ollama_models
 
 AI_MODEL = "claude-sonnet-5-5"
@@ -45,6 +46,7 @@ def ai_call(cfg, prompt, max_tokens=900):
             headers={"x-api-key": _claude_key(cfg), "anthropic-version": "2023-06-01",
                      "content-type": "application/json"})
         try:
+            net_http.throttle()  # 외부 서버로 가는 요청은 모두 간격 제한을 거친다 (로컬 Ollama는 제외)
             with urllib.request.urlopen(req, timeout=90) as r:
                 return json.loads(r.read())["content"][0]["text"]
         except urllib.error.HTTPError as e:
