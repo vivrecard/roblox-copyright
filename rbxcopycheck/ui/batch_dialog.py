@@ -13,7 +13,7 @@ from ..net.roblox import is_roblox_game_url, roblox_from_url, roblox_search
 from ..similarity.meta import orig_profile, same_game
 from ..storage import load_db
 from .report_dialog import ReportDialog
-from .video_dialog import PlayCompareDialog
+from .video_dialog import VideoCompareDialog
 
 
 class BatchDialog(tk.Toplevel):
@@ -319,7 +319,7 @@ class BatchDialog(tk.Toplevel):
         if not r.get("rows") or not r.get("orig"):
             messagebox.showinfo("안내", "비교할 원작이 있는 항목만 영상 대조를 할 수 있어요.", parent=self)
             return
-        PlayCompareDialog(self.app, r, on_apply=lambda: self._refresh(idx))
+        VideoCompareDialog(self.app, r, on_apply=lambda: self._refresh(idx))
 
     def _refresh(self, idx):
         r = self.results[idx]

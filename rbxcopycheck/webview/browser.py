@@ -11,13 +11,6 @@ import uuid
 from .support import POPEN_FLAGS, child_command, child_env
 
 
-VIDEO_JS = ("(function(){var v=document.querySelector('video'); if(!v) return null;"
-            "return {time:v.currentTime,duration:v.duration||0,paused:v.paused,title:document.title,url:location.href};})()")
-PLAY_JS = "(function(){var v=document.querySelector('video'); if(!v) return false; v.play(); return true;})()"
-PAUSE_JS = "(function(){var v=document.querySelector('video'); if(!v) return false; v.pause(); return true;})()"
-SEEK_JS = "(function(){var v=document.querySelector('video'); if(!v) return false; v.currentTime=%.2f; return true;})()"
-
-
 def webview_main(url, port, token, title=None, x=None, y=None, width=None, height=None):
     """별도 프로세스로 실행되는 내장 브라우저 창. 부모 프로그램과 로컬 소켓으로 대화한다
     (tkinter와 웹뷰는 둘 다 메인 스레드가 필요해서 한 프로세스에서 같이 돌릴 수 없음)"""
@@ -44,12 +37,6 @@ def webview_main(url, port, token, title=None, x=None, y=None, width=None, heigh
                     win.load_url(cmd[4:]); out = {"ok": True}
                 elif cmd == "QUIT":
                     win.destroy(); return
-                elif cmd == "VIDEO":
-                    out = {"video": win.evaluate_js(VIDEO_JS)}
-                elif cmd in ("PLAY", "PAUSE"):
-                    out = {"ok": win.evaluate_js(PLAY_JS if cmd == "PLAY" else PAUSE_JS)}
-                elif cmd.startswith("SEEK "):
-                    out = {"ok": win.evaluate_js(SEEK_JS % float(cmd[5:]))}
                 else:
                     continue
             except Exception as e:
@@ -129,30 +116,6 @@ class GoogleWindow:
         if r.get("error"):
             raise RuntimeError(r["error"])
         return r
-
-    def ask(self, cmd, timeout=12):
-        """창에 명령(VIDEO/PLAY/PAUSE/SEEK n)을 보내고 응답(dict)을 받는다"""
-        if not self.alive():
-            raise RuntimeError("영상 창이 열려 있지 않습니다. 먼저 'YouTube에서 찾기'로 여세요")
-        t0 = time.time()
-        while not self.f and time.time() - t0 < timeout:
-            time.sleep(0.1)
-        if not self.f:
-            raise RuntimeError("영상 창이 아직 준비되지 않았습니다. 잠시 후 다시 눌러 주세요")
-        while not self.q.empty():
-            self.q.get_nowait()
-        self._send(cmd)
-        want = "video" if cmd == "VIDEO" else "ok"
-        t0 = time.time()
-        while True:   # 직전 NAV 등의 늦은 응답은 건너뛴다
-            try:
-                r = self.q.get(timeout=max(0.1, timeout - (time.time() - t0)))
-            except queue.Empty:
-                raise RuntimeError("영상 창이 응답하지 않습니다")
-            if r.get("error"):
-                raise RuntimeError(r["error"])
-            if want in r:
-                return r
 
     def close(self):
         try:
