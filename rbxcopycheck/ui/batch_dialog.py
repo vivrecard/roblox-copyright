@@ -259,6 +259,7 @@ class BatchDialog(tk.Toplevel):
             results.append({"label": item["label"], "type": item["type"], "target": t,
                             "creator": t.get("creator", "") if item["type"] == "web" else "",
                             "rows": out["rows"], "skipped": out["skipped"], "ai": out["ai"], "ai_est": out["ai_est"], "facts": out["facts"],
+                            "facts_orig": out.get("facts_orig"),
                             "orig": db.get(top["orig"]) if top else None, "score": top["score"] if top else 0.0})
         self.after(0, self._done, results, note)
 
@@ -297,7 +298,7 @@ class BatchDialog(tk.Toplevel):
         for text, tag in banner_for(r, top["orig"]):
             d.insert("end", text + "\n\n", tag)
         fl = facts_lines(r)
-        d.insert("end", f"[확인된 사실 - 원작 '{top['orig']}' 기준]\n", "head")
+        d.insert("end", f"[확인된 사실 - 원작 '{r.get('facts_orig') or top['orig']}' 기준]\n", "head")
         d.insert("end", ("\n".join(fl) if fl else "• 객관적으로 확인된 일치 요소가 없습니다") + "\n\n")
         d.insert("end", "[자동 점수 - 추정]\n", "head")
         pct = lambda v: "-" if v is None else f"{v:.0%}"
