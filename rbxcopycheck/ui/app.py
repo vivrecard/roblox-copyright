@@ -8,6 +8,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from ..ai.client import ai_ready
+from ..ai.estimate import split_estimate
 from ..ai.ollama import DEFAULT_LOCAL_MODEL, LOCAL_MODELS, has_model, ollama_models, ollama_pull, start_ollama
 from ..ai.prompts import ai_cross_check, ai_identify
 from ..config import APP_NAME, APP_VERSION, DB_DIR, load_cfg, save_cfg
@@ -324,10 +325,7 @@ class App(tk.Tk):
             lines.append("■ 공개 정보 원작 (이름, 설명만 있어 코드 비교 불가): " + ", ".join(webs) + "\n")
         est = None
         if cross:
-            m = re.search(r"AI_ESTIMATE:\s*(\d{1,3})", cross)
-            if m:
-                est = min(100, int(m.group(1)))
-                cross = re.sub(r"AI_ESTIMATE:[^\n]*\n?", "", cross, count=1).strip()
+            est, cross = split_estimate(cross)
             lines.append("[AI 원작 대조]\n" + cross + "\n")
         self.ai_lbl.config(text=f"AI 추정 복제율: {est}%" if est is not None else "")
         if ident:

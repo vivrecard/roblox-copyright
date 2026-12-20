@@ -81,3 +81,18 @@ def test_claude_api_call_is_throttled(monkeypatch):
     out = client.ai_call({"backend": "claude", "api_key": "test"}, "안녕")
     assert "Claude 호출 실패" in out
     assert calls == [1]
+
+
+@pytest.mark.parametrize("text, est, rest", [
+    ("AI_ESTIMATE: 85\n판단: 비슷함", 85, "판단: 비슷함"),
+    ("**AI_ESTIMATE:** 85\n판단: 비슷함", 85, "판단: 비슷함"),
+    ("**AI_ESTIMATE: 85**\n판단: 비슷함", 85, "판단: 비슷함"),
+    ("결과입니다.\n- `AI_ESTIMATE`: 40%\n판단: 다름", 40, "결과입니다.\n판단: 다름"),
+    ("AI_ESTIMATE: 1000\n판단", 100, "판단"),
+    ("판단: 모르겠음", None, "판단: 모르겠음"),
+    (None, None, ""),
+])
+def test_split_estimate_reads_decorated_line(text, est, rest):
+    """N4: 모델이 굵은 글씨로 답하면 추정치를 못 읽고 그 줄이 본문에 남던 문제"""
+    from rbxcopycheck.ai.estimate import split_estimate
+    assert split_estimate(text) == (est, rest)
