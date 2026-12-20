@@ -28,12 +28,12 @@ def is_default_named(cls, name):
     return name == cls or cls == f"{name}Effect"
 
 
-def is_template_asset(cls, name, parent_name):
+def is_template_asset(cls, name, parent_name, is_place=True):
     """새 템플릿이 넣어 둔 에셋(기본 하늘, 바닥 무늬, 스폰 표시)이나 서비스의 값인지.
     Sound, Decal, MeshPart는 이름을 안 바꾸고 쓰는 일이 흔하므로 기본 이름이라는 이유만으로 빼지 않는다"""
     if not is_default_named(cls, name):
         return False
-    return (not parent_name or cls == "Sky"
+    return ((is_place and not parent_name) or cls == "Sky"
             or (cls in ("Texture", "Decal") and parent_name in ("Baseplate", "SpawnLocation")))
 
 
@@ -87,6 +87,8 @@ def fingerprint(path):
         raise ValueError(f"파일을 읽을 수 없습니다 (XML 형식이 아님): {e}")
 
     scripts, paths, texts, assets = [], set(), [], set()
+    # 게임 파일의 맨 위는 서비스지만, 모델 파일(.rbxmx)의 맨 위는 실제 오브젝트다
+    is_place = any(it.get("class") == "Workspace" for it in root.findall("Item"))
     stack = [(it, "", "") for it in root.findall("Item")]
     while stack:
         it, parent, parent_name = stack.pop()
@@ -105,7 +107,7 @@ def fingerprint(path):
         template = is_default_named(cls, name) and cls not in SCRIPT_CLASSES
         if name not in TRIVIAL and not template:
             paths.add(cur)
-        if props is not None and not is_template_asset(cls, name, parent_name):
+        if props is not None and not is_template_asset(cls, name, parent_name, is_place):
             assets |= find_assets(props)
         if cls in SCRIPT_CLASSES and source.strip():
             raw, skel = normalize(source)

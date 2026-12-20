@@ -43,3 +43,16 @@ def test_icon_server_rate_limit_is_not_hidden(monkeypatch):
     for other in ("images.example.com", "notroblox.com"):   # 원작의 다른 사이트 그림이면 그 비교만 건너뛴다
         fail_from(other)
         assert image.image_fact(a, b) is None
+
+
+@pytest.mark.parametrize("cls, prop", [("Sound", "SoundId"), ("Decal", "Texture"), ("SpecialMesh", "MeshId")])
+def test_assets_at_top_of_model_file_count(tmp_path, cls, prop):
+    """.rbxmx는 맨 위가 서비스가 아니라 실제 오브젝트다"""
+    def make(name):
+        p = tmp_path / name
+        p.write_text("<roblox>" + "".join(
+            f'<Item class="{cls}"><Properties><string name="Name">{cls}</string>'
+            f'<Content name="{prop}"><url>rbxassetid://{700000000 + i}</url></Content></Properties></Item>'
+            for i in range(5)) + "</roblox>", encoding="utf-8")
+        return fingerprint(p)
+    assert compare(make("a.rbxmx"), make("b.rbxmx"))["score"] == 1.0
