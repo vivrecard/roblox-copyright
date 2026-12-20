@@ -144,10 +144,11 @@ class BatchDialog(tk.Toplevel):
         t = tk.Text(w, height=12); t.pack(fill="both", expand=True, padx=8)
 
         def go():
-            lines = [l.strip() for l in t.get("1.0", "end").splitlines() if l.strip()][:self.MAX_ITEMS]
+            lines = [l.strip() for l in t.get("1.0", "end").splitlines() if l.strip()]
+            cut, lines = max(0, len(lines) - self.MAX_ITEMS), lines[:self.MAX_ITEMS]
             w.destroy()
             self._say(f"{len(lines)}개 확인 중...")
-            self._bg(lambda: self._resolve(lines), self._resolved)
+            self._bg(lambda: self._resolve(lines), lambda res, err: self._resolved(res, err, cut))
         ttk.Button(w, text="추가", command=go).pack(pady=8)
 
     @staticmethod
@@ -169,25 +170,29 @@ class BatchDialog(tk.Toplevel):
                 fails += 1
         return out, fails
 
-    def _resolved(self, res, err):
+    def _resolved(self, res, err, cut=0):
         if err:
             self._say(f"실패: {err}")
             return
         recs, fails = res
         n = sum(self._enqueue({"type": "web", "rec": r, "label": r["name"]}) for r in recs)
-        self._say(f"{n}개 추가" + (f", {fails}개는 찾지 못했습니다" if fails else ""))
+        self._say(f"{n}개 추가" + (f", {fails}개는 찾지 못했습니다" if fails else "")
+                  + (f", 최대 {self.MAX_ITEMS}개라 뒤의 {cut}개는 뺐습니다" if cut else ""))
+
+    def _enqueue_files(self, paths):
+        have = {self._key(x) for x in self.queue}
+        paths = [p for p in dict.fromkeys(paths) if p not in have]
+        n = sum(self._enqueue({"type": "file", "path": p, "label": Path(p).name}) for p in paths)
+        self._say(f"대기열 {len(self.queue)}개"
+                  + (f" (최대 {self.MAX_ITEMS}개라 {len(paths) - n}개는 넣지 못했습니다)" if n < len(paths) else ""))
 
     def add_files(self):
-        for f in filedialog.askopenfilenames(parent=self, filetypes=[("Roblox XML", "*.rbxlx *.rbxmx")]):
-            self._enqueue({"type": "file", "path": f, "label": Path(f).name})
-        self._say(f"대기열 {len(self.queue)}개")
+        self._enqueue_files(filedialog.askopenfilenames(parent=self, filetypes=[("Roblox XML", "*.rbxlx *.rbxmx")]))
 
     def add_folder(self):
         d = filedialog.askdirectory(parent=self)
         if d:
-            for f in sorted(list(Path(d).rglob("*.rbxlx")) + list(Path(d).rglob("*.rbxmx"))):
-                self._enqueue({"type": "file", "path": str(f), "label": f.name})
-            self._say(f"대기열 {len(self.queue)}개")
+            self._enqueue_files(str(f) for f in sorted(list(Path(d).rglob("*.rbxlx")) + list(Path(d).rglob("*.rbxmx"))))
 
     def discover(self):
         name = self.orig_var.get().strip()
@@ -195,7 +200,11 @@ class BatchDialog(tk.Toplevel):
         if name not in db:
             self._say("먼저 원작을 선택하세요 (원작 목록에서)")
             return
-        orig, n = db[name], max(5, min(30, int(self.n_var.get() or 15)))
+        try:
+            count = int(self.n_var.get())
+        except (tk.TclError, ValueError):   # 칸을 비웠거나 숫자가 아닌 값을 넣은 경우
+            count = 15
+        orig, n = db[name], max(5, min(30, count))
         q = (orig_profile(name, orig)[0] + " " + self.extra.get()).strip()
         self._say(f"'{q}'로 Roblox에서 비슷한 게임 탐색 중... (이름이 비슷한 게임 위주로 찾아요)")
         self._bg(lambda: [r for r in roblox_search(q, n) if not same_game(r, orig)], self._disc_done)

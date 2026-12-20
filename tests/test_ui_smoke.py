@@ -125,3 +125,21 @@ def test_batch_detail_shows_percent(app, fx):
     text = dlg.detail.get("1.0", "end")
     dlg.destroy()
     assert "코드 10%, 구조 0%, 에셋 -" in text
+
+
+def test_batch_queue_limit_and_blank_count(app, tmp_path, monkeypatch):
+    """50개를 넘긴 파일이 말없이 빠지고, '상위' 칸을 비우면 오류가 나던 문제"""
+    from rbxcopycheck.ui import batch_dialog
+    dlg = batch_dialog.BatchDialog(app)
+    assert dlg.MAX_ITEMS == 50
+    monkeypatch.setattr(batch_dialog.filedialog, "askopenfilenames", lambda **k: [f"{i}.rbxlx" for i in range(60)])
+    dlg.add_files()
+    assert len(dlg.queue) == 50 and "10개" in dlg.msg.cget("text")
+    app.save_web_original({"kind": "web", "name": "원작", "url": "u"})
+    asked = []
+    monkeypatch.setattr(dlg, "_bg", lambda fn, done: asked.append(fn))
+    dlg.orig_var.set("원작")
+    dlg.setvar(str(dlg.n_var), "")
+    dlg.discover()
+    assert len(asked) == 1
+    dlg.destroy()
