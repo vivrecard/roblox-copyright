@@ -144,10 +144,11 @@ class BatchDialog(tk.Toplevel):
         t = tk.Text(w, height=12); t.pack(fill="both", expand=True, padx=8)
 
         def go():
-            lines = [l.strip() for l in t.get("1.0", "end").splitlines() if l.strip()][:self.MAX_ITEMS]
+            lines = [l.strip() for l in t.get("1.0", "end").splitlines() if l.strip()]
+            cut, lines = max(0, len(lines) - self.MAX_ITEMS), lines[:self.MAX_ITEMS]
             w.destroy()
             self._say(f"{len(lines)}개 확인 중...")
-            self._bg(lambda: self._resolve(lines), self._resolved)
+            self._bg(lambda: self._resolve(lines), lambda res, err: self._resolved(res, err, cut))
         ttk.Button(w, text="추가", command=go).pack(pady=8)
 
     @staticmethod
@@ -169,25 +170,29 @@ class BatchDialog(tk.Toplevel):
                 fails += 1
         return out, fails
 
-    def _resolved(self, res, err):
+    def _resolved(self, res, err, cut=0):
         if err:
             self._say(f"실패: {err}")
             return
         recs, fails = res
         n = sum(self._enqueue({"type": "web", "rec": r, "label": r["name"]}) for r in recs)
-        self._say(f"{n}개 추가" + (f", {fails}개는 찾지 못했습니다" if fails else ""))
+        self._say(f"{n}개 추가" + (f", {fails}개는 찾지 못했습니다" if fails else "")
+                  + (f", 최대 {self.MAX_ITEMS}개라 뒤의 {cut}개는 뺐습니다" if cut else ""))
+
+    def _enqueue_files(self, paths):
+        have = {self._key(x) for x in self.queue}
+        paths = [p for p in dict.fromkeys(paths) if p not in have]
+        n = sum(self._enqueue({"type": "file", "path": p, "label": Path(p).name}) for p in paths)
+        self._say(f"대기열 {len(self.queue)}개"
+                  + (f" (최대 {self.MAX_ITEMS}개라 {len(paths) - n}개는 넣지 못했습니다)" if n < len(paths) else ""))
 
     def add_files(self):
-        for f in filedialog.askopenfilenames(parent=self, filetypes=[("Roblox XML", "*.rbxlx *.rbxmx")]):
-            self._enqueue({"type": "file", "path": f, "label": Path(f).name})
-        self._say(f"대기열 {len(self.queue)}개")
+        self._enqueue_files(filedialog.askopenfilenames(parent=self, filetypes=[("Roblox XML", "*.rbxlx *.rbxmx")]))
 
     def add_folder(self):
         d = filedialog.askdirectory(parent=self)
         if d:
-            for f in sorted(list(Path(d).rglob("*.rbxlx")) + list(Path(d).rglob("*.rbxmx"))):
-                self._enqueue({"type": "file", "path": str(f), "label": f.name})
-            self._say(f"대기열 {len(self.queue)}개")
+            self._enqueue_files(str(f) for f in sorted(list(Path(d).rglob("*.rbxlx")) + list(Path(d).rglob("*.rbxmx"))))
 
     def discover(self):
         name = self.orig_var.get().strip()
@@ -195,7 +200,11 @@ class BatchDialog(tk.Toplevel):
         if name not in db:
             self._say("먼저 원작을 선택하세요 (원작 목록에서)")
             return
-        orig, n = db[name], max(5, min(30, int(self.n_var.get() or 15)))
+        try:
+            count = int(self.n_var.get())
+        except (tk.TclError, ValueError):   # 칸을 비웠거나 숫자가 아닌 값을 넣은 경우
+            count = 15
+        orig, n = db[name], max(5, min(30, count))
         q = (orig_profile(name, orig)[0] + " " + self.extra.get()).strip()
         self._say(f"'{q}'로 Roblox에서 비슷한 게임 탐색 중... (이름이 비슷한 게임 위주로 찾아요)")
         self._bg(lambda: [r for r in roblox_search(q, n) if not same_game(r, orig)], self._disc_done)
@@ -221,8 +230,12 @@ class BatchDialog(tk.Toplevel):
         use_ai = self.app.use_ai.get()
         items = list(self.queue)
         self.btn_run.state(["disabled"]); self.prog.config(maximum=len(items), value=0)
-        self.tree.delete(*self.tree.get_children()); self.detail.delete("1.0", "end")
+        self._clear_results()
         threading.Thread(target=self._run, args=(items, db, cfg, use_ai), daemon=True).start()
+
+    def _clear_results(self):
+        self.results = []
+        self.tree.delete(*self.tree.get_children()); self.detail.delete("1.0", "end")
 
     def _run(self, items, db, cfg, use_ai):
         results, note = [], ""
@@ -309,26 +322,32 @@ class BatchDialog(tk.Toplevel):
         sel = self.tree.selection()
         if not sel:
             self._say("결과에서 항목을 먼저 선택하세요")
-            return None, None
-        return int(sel[0]), self.results[int(sel[0])]
+            return None
+        return self.results[int(sel[0])]
 
     def play(self):
-        idx, r = self._selected()
+        r = self._selected()
         if r is None:
             return
         if not r.get("rows") or not r.get("orig"):
             messagebox.showinfo("안내", "비교할 원작이 있는 항목만 영상 대조를 할 수 있어요.", parent=self)
             return
-        VideoCompareDialog(self.app, r, on_apply=lambda: self._refresh(idx))
+        VideoCompareDialog(self.app, r, on_apply=lambda: self._refresh(r))
 
-    def _refresh(self, idx):
-        r = self.results[idx]
+    def _refresh(self, r):
+        if not self.winfo_exists():
+            return
+        # 영상 창을 열어 둔 사이 다시 검사하면 순서가 바뀌므로 번호가 아니라 항목 자체로 찾는다
+        idx = next((i for i, x in enumerate(self.results) if x is r), None)
+        if idx is None:
+            self._say("다시 검사하기 전의 결과라 영상 근거를 반영하지 않았습니다. 새 결과에서 영상 대조를 다시 해 주세요")
+            return
         vals, tags = self._row_values(r)
         self.tree.item(str(idx), values=vals, tags=tags)
         self._render(r)
 
     def report(self):
-        idx, r = self._selected()
+        r = self._selected()
         if r is None:
             return
         if r.get("type") != "web" or not r.get("rows") or not r.get("orig"):

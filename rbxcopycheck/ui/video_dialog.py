@@ -12,6 +12,11 @@ from ..video.youtube import yt_time_url
 from ..webview.support import POPEN_FLAGS, child_command, child_env, webview_available
 
 
+def _video_url(vid):
+    """영상 번호가 올바른 형식일 때만 주소로 만든다 (창에서 온 값을 그대로 믿지 않는다)"""
+    return f"https://www.youtube.com/watch?v={vid}" if re.fullmatch(r"[A-Za-z0-9_-]{11}", str(vid or "")) else None
+
+
 class VideoCompareDialog:
     """영상 대조: 원작, 의심 게임의 YouTube 게임플레이를 프로그램 자체 창 한 장에서 나란히 재생하고 같은 장면을 기록한다.
     영상 내려받기, 프레임 추출, 화면 캡처는 하지 않는다(YouTube 약관)."""
@@ -58,17 +63,19 @@ class VideoCompareDialog:
         vids = {}
         for s in ("orig", "target"):
             v = (ev.get("videos") or {}).get(s) or {}
-            vid = v.get("id") if re.fullmatch(r"[A-Za-z0-9_-]{11}", str(v.get("id") or "")) else None
-            vids[s] = {"url": f"https://www.youtube.com/watch?v={vid}", "title": str(v.get("title") or "")[:120]} if vid else None
+            url = _video_url(v.get("id"))
+            vids[s] = {"url": url, "title": str(v.get("title") or "")[:120]} if url else None
         marks = []
         for m in ev.get("marks", [])[:50]:
             try:
                 ot, tt = float(m["orig_t"]), float(m["target_t"])
             except Exception:
                 continue
-            if vids["orig"] and vids["target"]:
+            # 표시한 뒤 다른 영상을 불러올 수 있으므로, 마지막 영상이 아니라 표시할 때 보던 영상으로 링크를 만든다
+            ou, tu = _video_url(m.get("orig_id")), _video_url(m.get("target_id"))
+            if ou and tu:
                 marks.append({"orig_t": ot, "target_t": tt, "note": str(m.get("note") or "")[:120],
-                              "orig_url": yt_time_url(vids["orig"]["url"], ot), "target_url": yt_time_url(vids["target"]["url"], tt)})
+                              "orig_url": yt_time_url(ou, ot), "target_url": yt_time_url(tu, tt)})
         idx = [i for i in ev.get("checked_idx", []) if isinstance(i, int) and 0 <= i < len(CHECKLIST)]
         it["play_evidence"] = {"videos": vids, "marks": marks, "checked": [CHECKLIST[i] for i in idx], "checked_idx": idx,
                                "note": str(ev.get("note") or "")[:500]}

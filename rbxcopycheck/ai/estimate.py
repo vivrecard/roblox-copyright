@@ -2,7 +2,7 @@
 import re
 
 # 모델은 시킨 형식 대신 '**AI_ESTIMATE:** 85'처럼 꾸며서 답하기도 한다
-_LINE_RE = re.compile(r"^[ \t>*_`#-]*AI_ESTIMATE[ \t*_`]*[::][ \t*_`]*(\d+)[^\n]*\n?", re.M)
+_LINE_RE = re.compile(r"^[ \t>*_`#-]*AI_ESTIMATE[ \t*_`]*[::][ \t*_`]*(?!<?0[ \t]*~[ \t]*100)<?(?:약[ \t]*)?(\d+)[^\n]*\n?", re.M)
 
 
 def split_estimate(text):

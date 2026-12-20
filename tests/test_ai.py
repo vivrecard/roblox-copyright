@@ -89,6 +89,9 @@ def test_claude_api_call_is_throttled(monkeypatch):
     ("**AI_ESTIMATE: 85**\n판단: 비슷함", 85, "판단: 비슷함"),
     ("결과입니다.\n- `AI_ESTIMATE`: 40%\n판단: 다름", 40, "결과입니다.\n판단: 다름"),
     ("AI_ESTIMATE: 1000\n판단", 100, "판단"),
+    ("AI_ESTIMATE: <85>\n판단", 85, "판단"),
+    ("AI_ESTIMATE: 약 85%\n판단", 85, "판단"),
+    ("AI_ESTIMATE: <0~100 정수>\n판단", None, "AI_ESTIMATE: <0~100 정수>\n판단"),
     ("판단: 모르겠음", None, "판단: 모르겠음"),
     (None, None, ""),
 ])

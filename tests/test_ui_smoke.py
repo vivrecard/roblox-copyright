@@ -125,3 +125,59 @@ def test_batch_detail_shows_percent(app, fx):
     text = dlg.detail.get("1.0", "end")
     dlg.destroy()
     assert "코드 10%, 구조 0%, 에셋 -" in text
+
+
+def test_batch_queue_limit_and_blank_count(app, tmp_path, monkeypatch):
+    """50개를 넘긴 파일이 말없이 빠지고, '상위' 칸을 비우면 오류가 나던 문제"""
+    from rbxcopycheck.ui import batch_dialog
+    dlg = batch_dialog.BatchDialog(app)
+    assert dlg.MAX_ITEMS == 50
+    monkeypatch.setattr(batch_dialog.filedialog, "askopenfilenames", lambda **k: [f"{i}.rbxlx" for i in range(60)])
+    dlg.add_files()
+    assert len(dlg.queue) == 50 and "10개" in dlg.msg.cget("text")
+    app.save_web_original({"kind": "web", "name": "원작", "url": "u"})
+    asked = []
+    monkeypatch.setattr(dlg, "_bg", lambda fn, done: asked.append(fn))
+    dlg.orig_var.set("원작")
+    dlg.setvar(str(dlg.n_var), "")
+    dlg.discover()
+    assert len(asked) == 1
+    dlg.destroy()
+
+
+def test_batch_video_result_after_rerun_is_ignored(app, fx):
+    """일괄 검사를 다시 돌린 뒤 이전 영상 창에서 저장하면 다른 항목이 새로 고쳐지던 문제"""
+    from rbxcopycheck.ui.batch_dialog import BatchDialog
+    row = lambda n: {"label": n, "type": "file", "error": "x", "rows": [], "score": 0.0}
+    dlg = BatchDialog(app)
+    old, new = row("이전"), row("새것")
+    dlg._done([old], "")
+    dlg._clear_results()
+    dlg._done([new], "")
+    dlg._refresh(old)
+    assert "이전" not in dlg.detail.get("1.0", "end")
+    dlg._refresh(new)
+    assert "새것" in dlg.detail.get("1.0", "end")
+    dlg.destroy()
+
+
+def test_weak_evidence_keeps_report_locked(app):
+    """의심도 30% 미만이고 뒷받침할 근거가 없으면 확인란에 체크해도 제보 버튼이 켜지지 않는다"""
+    from rbxcopycheck.ui.report_dialog import ReportDialog
+    item = web_item()
+    item["rows"][0].update(score=0.29, res={"name": 0.4, "desc": None})
+    dlg = ReportDialog(app, item)
+    dlg.ok.set(True)
+    dlg.role.set("owner")
+    dlg._gate()
+    dlg._regen()
+    assert all(b.instate(["disabled"]) for b in dlg.btns)
+    dlg.destroy()
+
+
+def test_batch_results_are_sorted_by_score(app):
+    from rbxcopycheck.ui.batch_dialog import BatchDialog
+    dlg = BatchDialog(app)
+    dlg._done([{"label": str(s), "type": "web", "error": "x", "rows": [], "score": s} for s in (0.2, 0.9, 0.5)], "")
+    assert [dlg.tree.item(i, "values")[0] for i in dlg.tree.get_children()] == ["0.9", "0.5", "0.2"]
+    dlg.destroy()

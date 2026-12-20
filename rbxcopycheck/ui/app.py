@@ -65,7 +65,7 @@ class App(tk.Tk):
         aibox.pack(fill="x", padx=6, pady=(0, 6))
         r1 = ttk.Frame(aibox); r1.pack(fill="x", padx=6, pady=4)
         ttk.Checkbutton(r1, text="AI 대조 사용", variable=self.use_ai).pack(side="left")
-        ttk.Radiobutton(r1, text="내장 로컬 AI (무료, 오프라인)", variable=self.backend,
+        ttk.Radiobutton(r1, text="내장 로컬 AI (무료, 코드 전송 없음)", variable=self.backend,
                         value="local").pack(side="left", padx=10)
         ttk.Radiobutton(r1, text="Claude API", variable=self.backend, value="claude").pack(side="left")
         r2 = ttk.Frame(aibox); r2.pack(fill="x", padx=6, pady=(0, 4))

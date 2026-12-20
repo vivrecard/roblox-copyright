@@ -1,5 +1,6 @@
 """아이콘 이미지 유사도 (Pillow가 있을 때만 동작)."""
 import io
+import urllib.error
 
 try:
     from PIL import Image
@@ -57,5 +58,10 @@ def image_fact(t, o):
         if not (ut and uo):
             return None
         return image_similarity(fetch_image(ut), fetch_image(uo))
+    except urllib.error.HTTPError as e:
+        # Roblox가 막은 것이면 일괄 검사가 멈추도록 알린다. 원작의 다른 사이트 그림이 막힌 것은 그 비교만 건너뛴다
+        if e.code == 429 and "roblox.com/" in (e.url or ""):
+            raise
+        return None
     except Exception:
         return None

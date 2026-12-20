@@ -109,13 +109,16 @@ class GoogleWindow:
         while not self.q.empty():
             self.q.get_nowait()
         self._send("GET")
-        try:
-            r = self.q.get(timeout=timeout)
-        except queue.Empty:
-            raise RuntimeError("Google 창이 응답하지 않습니다")
-        if r.get("error"):
-            raise RuntimeError(r["error"])
-        return r
+        end = time.time() + timeout
+        while True:
+            try:
+                r = self.q.get(timeout=max(0.1, end - time.time()))
+            except queue.Empty:
+                raise RuntimeError("Google 창이 응답하지 않습니다")
+            if r.get("error"):
+                raise RuntimeError(r["error"])
+            if "url" in r:   # 늦게 도착한 페이지 이동 응답({"ok": true})은 건너뛴다
+                return r
 
     def close(self):
         try:
