@@ -48,3 +48,17 @@ def test_claude_answer_after_thinking_block_is_read(monkeypatch):
 def test_claude_answer_without_text_explains(monkeypatch):
     out, _ = _claude(monkeypatch, {"stop_reason": "max_tokens", "content": [{"type": "thinking", "thinking": ""}]})
     assert "Claude 호출 실패" in out and "max_tokens" in out
+
+
+def test_original_key_ignores_case():
+    db = {"Tower Tycoon": {"url": "u1"}}
+    key = storage.original_key({"name": "TOWER TYCOON", "url": "u2", "universeId": 7}, db)
+    assert key.casefold() not in {k.casefold() for k in db}
+    assert storage.original_key({"name": "TOWER TYCOON", "url": "u1"}, db) == "Tower Tycoon"
+
+
+def test_broken_original_file_is_skipped(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DB_DIR", tmp_path)
+    (tmp_path / "bad.json").write_text("[]")
+    (tmp_path / "ok.json").write_text('{"kind": "web", "name": "ok"}')
+    assert list(storage.load_db()) == ["ok"]
