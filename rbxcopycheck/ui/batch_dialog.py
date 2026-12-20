@@ -106,6 +106,14 @@ class BatchDialog(tk.Toplevel):
         self.lb_q.insert("end", ("[파일] " if item["type"] == "file" else "[Roblox] ") + item["label"])
         return True
 
+    def _enqueue_all(self, items, cut=0):
+        """(넣은 수, 안내 문구). 자리가 없어 빠진 수를 알린다. 이미 있는 항목은 빠진 것으로 세지 않는다"""
+        have = {self._key(x) for x in self.queue}
+        new = list({self._key(x): x for x in items if self._key(x) not in have}.values())
+        n = sum(self._enqueue(x) for x in new)
+        cut += len(new) - n
+        return n, f" (최대 {self.MAX_ITEMS}개라 {cut}개는 넣지 못했습니다)" if cut else ""
+
     def clear(self):
         self.queue.clear(); self.lb_q.delete(0, "end")
 
@@ -134,9 +142,9 @@ class BatchDialog(tk.Toplevel):
         self._say(f"검색 실패: {err}" if err else f"{len(self.found)}개 찾았습니다")
 
     def add_found(self):
-        n = sum(self._enqueue({"type": "web", "rec": self.found[i], "label": self.found[i]["name"]})
-                for i in self.lb_found.curselection())
-        self._say(f"{n}개를 대기열에 추가했습니다 (총 {len(self.queue)}개)")
+        n, left = self._enqueue_all([{"type": "web", "rec": self.found[i], "label": self.found[i]["name"]}
+                                     for i in self.lb_found.curselection()])
+        self._say(f"{n}개를 대기열에 추가했습니다 (총 {len(self.queue)}개){left}")
 
     def paste_list(self):
         w = tk.Toplevel(self); w.title("링크, 이름 목록"); w.geometry("520x360"); w.transient(self)
@@ -175,16 +183,12 @@ class BatchDialog(tk.Toplevel):
             self._say(f"실패: {err}")
             return
         recs, fails = res
-        n = sum(self._enqueue({"type": "web", "rec": r, "label": r["name"]}) for r in recs)
-        self._say(f"{n}개 추가" + (f", {fails}개는 찾지 못했습니다" if fails else "")
-                  + (f", 최대 {self.MAX_ITEMS}개라 뒤의 {cut}개는 뺐습니다" if cut else ""))
+        n, left = self._enqueue_all([{"type": "web", "rec": r, "label": r["name"]} for r in recs], cut)
+        self._say(f"{n}개 추가" + (f", {fails}개는 찾지 못했습니다" if fails else "") + left)
 
     def _enqueue_files(self, paths):
-        have = {self._key(x) for x in self.queue}
-        paths = [p for p in dict.fromkeys(paths) if p not in have]
-        n = sum(self._enqueue({"type": "file", "path": p, "label": Path(p).name}) for p in paths)
-        self._say(f"대기열 {len(self.queue)}개"
-                  + (f" (최대 {self.MAX_ITEMS}개라 {len(paths) - n}개는 넣지 못했습니다)" if n < len(paths) else ""))
+        _, left = self._enqueue_all([{"type": "file", "path": p, "label": Path(p).name} for p in paths])
+        self._say(f"대기열 {len(self.queue)}개{left}")
 
     def add_files(self):
         self._enqueue_files(filedialog.askopenfilenames(parent=self, filetypes=[("Roblox XML", "*.rbxlx *.rbxmx")]))
@@ -213,8 +217,8 @@ class BatchDialog(tk.Toplevel):
         if err:
             self._say(f"탐색 실패: {err}")
             return
-        n = sum(self._enqueue({"type": "web", "rec": r, "label": r["name"]}) for r in res)
-        self._say(f"{n}개를 대기열에 추가했습니다 (총 {len(self.queue)}개)")
+        n, left = self._enqueue_all([{"type": "web", "rec": r, "label": r["name"]} for r in res])
+        self._say(f"{n}개를 대기열에 추가했습니다 (총 {len(self.queue)}개){left}")
 
     # ---- 검사
     def start(self):

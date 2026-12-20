@@ -181,3 +181,17 @@ def test_batch_results_are_sorted_by_score(app):
     dlg._done([{"label": str(s), "type": "web", "error": "x", "rows": [], "score": s} for s in (0.2, 0.9, 0.5)], "")
     assert [dlg.tree.item(i, "values")[0] for i in dlg.tree.get_children()] == ["0.9", "0.5", "0.2"]
     dlg.destroy()
+
+
+def test_pasted_games_over_queue_limit_are_reported(app):
+    """45개가 있을 때 링크 20개를 붙여넣으면 빠진 15개를 알리지 않던 문제"""
+    from rbxcopycheck.ui.batch_dialog import BatchDialog
+    dlg = BatchDialog(app)
+    game = lambda i: {"name": f"g{i}", "universeId": i + 1}
+    dlg._resolved(([game(i) for i in range(45)], 0), None)
+    for add in (lambda: dlg._resolved(([game(i) for i in range(45, 65)], 0), None),
+                lambda: dlg._disc_done([game(i) for i in range(45, 65)], None)):
+        del dlg.queue[45:]
+        add()
+        assert len(dlg.queue) == 50 and "15개" in dlg.msg.cget("text")
+    dlg.destroy()
