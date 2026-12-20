@@ -121,3 +121,12 @@ def test_video_mark_keeps_the_video_it_was_made_on():
 def test_video_page_records_video_ids_with_mark():
     from rbxcopycheck.webview.video_html import VIDEO_HTML
     assert "orig_id:o.id,target_id:t.id" in VIDEO_HTML
+
+
+def test_browser_ignores_late_navigation_reply(monkeypatch):
+    from rbxcopycheck.webview.browser import GoogleWindow
+    w = GoogleWindow()
+    w.f = object()
+    monkeypatch.setattr(w, "alive", lambda: True)
+    monkeypatch.setattr(w, "_send", lambda s: (w.q.put({"ok": True}), w.q.put({"url": "u", "title": "t", "text": ""})))
+    assert w.current(timeout=1)["url"] == "u"
