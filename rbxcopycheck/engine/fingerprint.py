@@ -15,7 +15,10 @@ LUA_KW = set("""and break do else elseif end false for function if in local nil 
 repeat return then true until while continue self game workspace script print wait task
 Instance Vector3 CFrame Color3 UDim2 Enum math string table pairs ipairs require""".split())
 K_RAW, K_SKEL = 5, 8
-ASSET_RE = re.compile(r"(?:rbxassetid://|[?&]id=)(\d{5,})")
+# rbxthumb은 에셋 썸네일만 센다. 프로필 사진(AvatarHeadShot 등)의 id는 에셋이 아니라 사용자 번호다
+ASSET_RE = re.compile(r"""rbxthumb://(?=[^\s"'<>]*\btype=Asset\b)[^\s"'<>]*?\bid=(\d{5,})"""
+                      r"""|rbxthumb://[^\s"'<>]*"""
+                      r"""|(?:rbxassetid://|[?&]id=)(\d{5,})""")
 
 
 def is_default_named(cls, name):
@@ -23,6 +26,21 @@ def is_default_named(cls, name):
     새 템플릿의 Sky, Atmosphere, Bloom(BloomEffect) 같은 요소는 어느 게임에나 똑같이 있어
     복제의 근거가 되지 못한다."""
     return name == cls or cls == f"{name}Effect"
+
+
+def is_template_asset(cls, name, parent_name):
+    """새 템플릿이 넣어 둔 에셋(기본 하늘, 바닥 무늬, 스폰 표시)이나 서비스의 값인지.
+    Sound, Decal, MeshPart는 이름을 안 바꾸고 쓰는 일이 흔하므로 기본 이름이라는 이유만으로 빼지 않는다"""
+    if not is_default_named(cls, name):
+        return False
+    return (not parent_name or cls == "Sky"
+            or (cls in ("Texture", "Decal") and parent_name in ("Baseplate", "SpawnLocation")))
+
+
+def find_assets(props):
+    return {a or b for t in props.itertext() for a, b in ASSET_RE.findall(t) if a or b}
+
+
 TOKEN_RE = re.compile(r"[A-Za-z_]\w*|==|~=|<=|>=|\.\.\.?|[^\s\w]")
 
 
@@ -64,9 +82,9 @@ def fingerprint(path):
         raise ValueError(f"파일을 읽을 수 없습니다 (XML 형식이 아님): {e}")
 
     scripts, paths, texts, assets = [], set(), [], set()
-    stack = [(it, "") for it in root.findall("Item")]
+    stack = [(it, "", "") for it in root.findall("Item")]
     while stack:
-        it, parent = stack.pop()
+        it, parent, parent_name = stack.pop()
         cls = it.get("class", "")
         props = it.find("Properties")
         name, source = cls, ""
@@ -82,13 +100,13 @@ def fingerprint(path):
         template = is_default_named(cls, name) and cls not in SCRIPT_CLASSES
         if name not in TRIVIAL and not template:
             paths.add(cur)
-        if props is not None and not template:
-            assets.update(ASSET_RE.findall(ET.tostring(props, encoding="unicode")))
+        if props is not None and not is_template_asset(cls, name, parent_name):
+            assets |= find_assets(props)
         if cls in SCRIPT_CLASSES and source.strip():
             raw, skel = normalize(source)
             scripts.append({"path": cur, "raw": sorted(shingles(raw, K_RAW)),
                             "skel": sorted(shingles(skel, K_SKEL)), "source": source[:6000]})
-        stack.extend((c, cur) for c in it.findall("Item"))
+        stack.extend((c, cur, name) for c in it.findall("Item"))
 
     return {"file": p.name, "scripts": scripts, "structure": sorted(paths), "assets": sorted(assets),
             "texts": list(dict.fromkeys(t for t in texts if t))}

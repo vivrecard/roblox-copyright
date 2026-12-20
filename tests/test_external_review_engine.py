@@ -43,3 +43,21 @@ def test_comments_are_still_ignored():
     plain = normalize('local a = "x"\nlocal b = 1')[0]
     assert normalize('-- it\'s\nlocal a = "x" -- "y\n--[==[ long\n]] "still" ]==]\nlocal b = 1')[0] == plain
     assert normalize("local a = 1 --[[ never closed\nlocal b = 2")[0] == normalize("local a = 1")[0]
+
+
+@pytest.mark.parametrize("cls, prop", [("Sound", "SoundId"), ("Decal", "Texture"), ("MeshPart", "MeshId"),
+                                       ("Animation", "AnimationId"), ("ImageLabel", "Image")])
+def test_assets_of_default_named_objects_count(place, cls, prop):
+    kids = [_item(cls, cls, props=_asset(prop, f"rbxassetid://{700000000 + i}")) for i in range(5)]
+    sub, org = place("sub", *kids), place("org", *kids)
+    assert len(file_facts(sub, org)["assets"]) == 5
+    assert compare(sub, org)["assets"] == 1.0
+
+
+def test_asset_url_forms(place):
+    urls = {"rbxassetid://11111": "11111", "http://www.roblox.com/asset/?id=22222": "22222",
+            "https://assetdelivery.roblox.com/v1/asset?version=1&amp;id=33333": "33333",
+            "rbxthumb://type=Asset&amp;id=44444&amp;w=150&amp;h=150": "44444",
+            "rbxthumb://type=AvatarHeadShot&amp;id=55555&amp;w=150&amp;h=150": None}
+    fp = place("a", *[_item("Decal", f"D{i}", props=_asset("Texture", u)) for i, u in enumerate(urls)])
+    assert fp["assets"] == sorted(v for v in urls.values() if v)
