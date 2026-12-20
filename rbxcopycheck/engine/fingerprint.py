@@ -51,6 +51,11 @@ _SKIP_RE = re.compile(r"""(?P<comment>--\[(?P<c>=*)\[.*?(?:\](?P=c)\]|\Z)|--[^\n
                       r"""|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`(?:\\.|[^`\\])*`?""", re.S)
 
 
+def strip_comments(src):
+    """문자열은 그대로 두고 주석만 지운다. 여러 줄 주석 자리에는 줄바꿈을 남긴다"""
+    return _SKIP_RE.sub(lambda m: m[0] if not m["comment"] else "\n" if "\n" in m[0] else " ", src)
+
+
 def normalize(src):
     src = _SKIP_RE.sub(lambda m: " " if m["comment"] else " S ", src)
     src = re.sub(r"\b\d+(?:\.\d+)?\b", " N ", src)

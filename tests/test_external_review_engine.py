@@ -61,3 +61,15 @@ def test_asset_url_forms(place):
             "rbxthumb://type=AvatarHeadShot&amp;id=55555&amp;w=150&amp;h=150": None}
     fp = place("a", *[_item("Decal", f"D{i}", props=_asset("Texture", u)) for i, u in enumerate(urls)])
     assert fp["assets"] == sorted(v for v in urls.values() if v)
+
+
+def test_different_strings_after_dashes_are_different_lines(place):
+    a = place("a", _item("Script", "M", 'local team = "red--dragon castle"\nlocal area = "blue--dragon lake"'))
+    b = place("b", _item("Script", "M", 'local team = "red--racing cars"\nlocal area = "blue--racing road"'))
+    assert file_facts(a, b)["scripts"] == []
+
+
+def test_block_comment_lines_are_not_code_lines(place):
+    lic = "--[[\nThis library is licensed under MIT\nCopyright somebody somewhere\n]]\n"
+    a, b = place("a", _item("Script", "M", lic + "local x = 1")), place("b", _item("Script", "M", lic + "local y = 2"))
+    assert file_facts(a, b)["scripts"] == []
