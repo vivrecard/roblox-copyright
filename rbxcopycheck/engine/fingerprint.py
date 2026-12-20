@@ -26,10 +26,15 @@ def is_default_named(cls, name):
 TOKEN_RE = re.compile(r"[A-Za-z_]\w*|==|~=|<=|>=|\.\.\.?|[^\s\w]")
 
 
+# 주석과 문자열은 앞에서부터 한 번에 읽는다. 주석을 먼저 지우면 "-- 시작" 같은 문자열의 따옴표가
+# 깨져 그 뒤 코드가 통째로 문자열로 묻힌다. 닫히지 않은 긴 괄호는 파일 끝까지로 본다
+_SKIP_RE = re.compile(r"""(?P<comment>--\[(?P<c>=*)\[.*?(?:\](?P=c)\]|\Z)|--[^\n]*)"""
+                      r"""|\[(?P<s>=*)\[.*?(?:\](?P=s)\]|\Z)"""
+                      r"""|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`(?:\\.|[^`\\])*`?""", re.S)
+
+
 def normalize(src):
-    src = re.sub(r"--\[(=*)\[.*?\]\1\]", " ", src, flags=re.S)
-    src = re.sub(r"--[^\n]*", " ", src)
-    src = re.sub(r"\[(=*)\[.*?\]\1\]|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", " S ", src, flags=re.S)
+    src = _SKIP_RE.sub(lambda m: " " if m["comment"] else " S ", src)
     src = re.sub(r"\b\d+(?:\.\d+)?\b", " N ", src)
     raw = TOKEN_RE.findall(src)
     skel = ["I" if (t[0].isalpha() or t[0] == "_") and t not in LUA_KW and t not in ("S", "N") else t
