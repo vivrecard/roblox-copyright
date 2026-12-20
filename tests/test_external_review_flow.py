@@ -62,3 +62,16 @@ def test_broken_original_file_is_skipped(tmp_path, monkeypatch):
     (tmp_path / "bad.json").write_text("[]")
     (tmp_path / "ok.json").write_text('{"kind": "web", "name": "ok"}')
     assert list(storage.load_db()) == ["ok"]
+
+
+def test_name_match_does_not_hide_code_evidence():
+    db = {"원작 파일": _code_fp("org.rbxlx", 20), "My Tower Game": {"kind": "web", "name": "My Tower Game", "url": "u"}}
+    out = check.check_target(_code_fp("My Tower Game.rbxlx", 11), db)
+    assert out["rows"][0]["orig"] == "원작 파일"
+    assert out["facts"]["scripts"]
+    assert strength({"type": "file", **out})[0] == "high"
+
+
+def test_name_match_still_leads_when_code_is_unrelated():
+    db = {"원작 파일": _code_fp("org.rbxlx", 20), "My Tower Game": {"kind": "web", "name": "My Tower Game", "url": "u"}}
+    assert check.check_target(_code_fp("My Tower Game.rbxlx", 1), db)["rows"][0]["orig"] == "My Tower Game"

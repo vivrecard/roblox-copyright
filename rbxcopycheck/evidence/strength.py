@@ -1,6 +1,6 @@
 """카피 강도 판정과 경고 문구."""
 
-HIGH_FILE, HIGH_PUB = 0.5, 0.6
+HIGH_FILE, MID_FILE, HIGH_PUB = 0.5, 0.3, 0.6
 
 
 def strength(item):
@@ -10,7 +10,7 @@ def strength(item):
         return "low", []
     sc = rows[0]["score"]
     if item.get("type") == "file" and rows[0].get("mode", "코드").startswith("코드"):
-        lvl = "high" if sc >= HIGH_FILE else "mid" if sc >= 0.3 else "low"
+        lvl = "high" if sc >= HIGH_FILE else "mid" if sc >= MID_FILE else "low"
         return lvl, ([f"코드, 구조, 에셋 종합 {sc*100:.0f}%"] if lvl != "low" else [])
     d, f, pe = rows[0]["res"], item.get("facts") or {}, item.get("play_evidence") or {}
     img = (f.get("image") or {}).get("score") or 0.0
