@@ -15,6 +15,7 @@ LUA_KW = set("""and break do else elseif end false for function if in local nil 
 repeat return then true until while continue self game workspace script print wait task
 Instance Vector3 CFrame Color3 UDim2 Enum math string table pairs ipairs require""".split())
 K_RAW, K_SKEL = 5, 8
+FP_VERSION = 2  # 분석 방식이 바뀌면 올린다. 다른 방식으로 저장한 원작과 비교하면 점수가 틀어진다
 # rbxthumb은 에셋 썸네일만 센다. 프로필 사진(AvatarHeadShot 등)의 id는 에셋이 아니라 사용자 번호다
 ASSET_RE = re.compile(r"""rbxthumb://(?=[^\s"'<>]*\btype=Asset\b)[^\s"'<>]*?\bid=(\d{5,})"""
                       r"""|rbxthumb://[^\s"'<>]*"""
@@ -115,5 +116,5 @@ def fingerprint(path):
                             "skel": sorted(shingles(skel, K_SKEL)), "source": source})
         stack.extend((c, cur, name) for c in it.findall("Item"))
 
-    return {"file": p.name, "scripts": scripts, "structure": sorted(paths), "assets": sorted(assets),
+    return {"version": FP_VERSION, "file": p.name, "scripts": scripts, "structure": sorted(paths), "assets": sorted(assets),
             "texts": list(dict.fromkeys(t for t in texts if t))}

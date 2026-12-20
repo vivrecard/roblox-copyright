@@ -13,7 +13,7 @@ from ..ai.ollama import DEFAULT_LOCAL_MODEL, LOCAL_MODELS, has_model, ollama_mod
 from ..ai.prompts import ai_cross_check, ai_identify
 from ..config import APP_NAME, APP_VERSION, DB_DIR, load_cfg, save_cfg
 from ..engine.compare import compare, verdict
-from ..engine.fingerprint import fingerprint
+from ..engine.fingerprint import FP_VERSION, fingerprint
 from ..evidence.candidates import find_candidates
 from ..evidence.facts import facts_lines, file_facts
 from ..evidence.strength import banner_for
@@ -104,6 +104,8 @@ class App(tk.Tk):
         self._keys = []
         for n, o in sorted(load_db().items()):
             tag = "[파일]" if "scripts" in o else {"roblox": "[Roblox]", "steam": "[Steam]"}.get(o.get("source"), "[웹]")
+            if "scripts" in o and o.get("version") != FP_VERSION:
+                tag = "[파일, 다시 추가 필요]"
             self._keys.append(n)
             self.listbox.insert("end", f"{tag} {n}")
 

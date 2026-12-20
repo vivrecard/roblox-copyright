@@ -195,3 +195,18 @@ def test_pasted_games_over_queue_limit_are_reported(app):
         add()
         assert len(dlg.queue) == 50 and "15개" in dlg.msg.cget("text")
     dlg.destroy()
+
+
+def test_file_original_from_old_version_is_marked(app, fx):
+    """이전 버전이 저장한 파일 원작은 비교 결과가 틀릴 수 있으므로 목록에서 알린다"""
+    import json
+    from rbxcopycheck.engine.fingerprint import fingerprint
+    from rbxcopycheck.ui import app as app_mod
+    app_mod.DB_DIR.mkdir(parents=True, exist_ok=True)
+    new = fingerprint(fx("original.rbxlx"))
+    old = {k: v for k, v in new.items() if k != "version"}
+    for name, fp in (("a", new), ("b", old)):
+        (app_mod.DB_DIR / f"{name}.json").write_text(json.dumps(fp), encoding="utf-8")
+    app.refresh_list()
+    assert app.listbox.get(0) == "[파일] a"
+    assert "다시 추가" in app.listbox.get(1)
