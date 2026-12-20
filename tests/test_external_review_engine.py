@@ -73,3 +73,11 @@ def test_block_comment_lines_are_not_code_lines(place):
     lic = "--[[\nThis library is licensed under MIT\nCopyright somebody somewhere\n]]\n"
     a, b = place("a", _item("Script", "M", lic + "local x = 1")), place("b", _item("Script", "M", lic + "local y = 2"))
     assert file_facts(a, b)["scripts"] == []
+
+
+def test_same_lines_late_in_long_script_are_found(place):
+    late = "\n".join(f"launchRocket{i}(player, speed)" for i in range(24))
+    fill = lambda n: "\n".join(f"local {n}{i} = {i} + 1" for i in range(400))
+    a = place("a", _item("Script", "M", fill("left") + "\n" + late))
+    b = place("b", _item("Script", "M", fill("right") + "\n" + late))
+    assert file_facts(a, b)["scripts"][0]["lines"] == 24

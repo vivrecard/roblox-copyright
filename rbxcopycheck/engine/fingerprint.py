@@ -110,7 +110,7 @@ def fingerprint(path):
         if cls in SCRIPT_CLASSES and source.strip():
             raw, skel = normalize(source)
             scripts.append({"path": cur, "raw": sorted(shingles(raw, K_RAW)),
-                            "skel": sorted(shingles(skel, K_SKEL)), "source": source[:6000]})
+                            "skel": sorted(shingles(skel, K_SKEL)), "source": source})
         stack.extend((c, cur, name) for c in it.findall("Item"))
 
     return {"file": p.name, "scripts": scripts, "structure": sorted(paths), "assets": sorted(assets),
