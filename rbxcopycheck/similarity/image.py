@@ -1,6 +1,7 @@
 """아이콘 이미지 유사도 (Pillow가 있을 때만 동작)."""
 import io
 import urllib.error
+import urllib.parse
 
 try:
     from PIL import Image
@@ -50,6 +51,12 @@ def image_url_of(rec):
     return None
 
 
+def _is_roblox_host(url):
+    """Roblox API나 이미지 서버(tr.rbxcdn.com 등)의 주소인지"""
+    host = "." + (urllib.parse.urlparse(url or "").hostname or "")
+    return host.endswith((".roblox.com", ".rbxcdn.com"))
+
+
 def image_fact(t, o):
     if Image is None:
         return None
@@ -60,7 +67,7 @@ def image_fact(t, o):
         return image_similarity(fetch_image(ut), fetch_image(uo))
     except urllib.error.HTTPError as e:
         # Roblox가 막은 것이면 일괄 검사가 멈추도록 알린다. 원작의 다른 사이트 그림이 막힌 것은 그 비교만 건너뛴다
-        if e.code == 429 and "roblox.com/" in (e.url or ""):
+        if e.code == 429 and _is_roblox_host(e.url):
             raise
         return None
     except Exception:

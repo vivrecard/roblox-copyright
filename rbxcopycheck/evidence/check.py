@@ -28,11 +28,17 @@ def check_target(t, db, cfg=None, ai_min=0.0, img_min=0.3):
     # 코드 점수와 이름 점수는 뜻이 달라 크기만으로 줄을 세울 수 없다. 코드가 의심 수준으로 겹치면
     # 그 원작이 먼저다. 아니면 파일 이름이 비슷한 공개 원작에 밀려 코드 근거가 화면에서 사라진다
     rows.sort(key=lambda r: (not (r["mode"].startswith("코드") and r["score"] >= MID_FILE), -r["score"]))
-    out = {"rows": rows, "skipped": skipped, "ai": None, "ai_est": None, "facts": None}
+    out = {"rows": rows, "skipped": skipped, "ai": None, "ai_est": None, "facts": None, "facts_orig": None}
     if rows:
         o = db[rows[0]["orig"]]
         if is_file and "scripts" in o:
             out["facts"] = file_facts(t, o)
+        elif is_file:
+            # 이름이 비슷한 공개 원작이 대표여도, 파일 원작과 똑같은 요소는 점수가 낮다고 숨기지 않는다
+            best = next((r["orig"] for r in rows if "scripts" in db[r["orig"]]), None)
+            facts = file_facts(t, db[best]) if best else {}
+            if any(facts.values()):
+                out["facts"], out["facts_orig"] = facts, best
         elif not is_file:
             out["facts"] = pub_facts(t, o, with_image=(img_min is not None and rows[0]["score"] >= img_min))
     if cfg and rows and max(r["score"] for r in rows) >= ai_min:
