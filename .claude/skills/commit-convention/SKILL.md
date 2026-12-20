@@ -50,5 +50,5 @@ description: 이 저장소의 커밋 메시지, 브랜치 이름, PR 제목과 �
 
 ## 하지 않는 것
 
-- 푸시, PR 병합은 하지 않습니다. 사람이 GitHub Desktop과 웹에서 합니다.
+- 사람이 요청하지 않은 푸시와, PR마다 승인을 받지 않은 병합은 하지 않습니다.
 - Squash and merge를 권하지 않습니다. 병합은 Create a merge commit입니다.
