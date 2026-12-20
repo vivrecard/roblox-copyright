@@ -30,7 +30,7 @@ def _code_fp(file, score_lines, total=20):
 
 
 def _too_many(*a, **k):
-    raise urllib.error.HTTPError("https://example.invalid", 429, "Too Many Requests", None, None)
+    raise urllib.error.HTTPError("https://thumbnails.roblox.com/v1/x", 429, "Too Many Requests", None, None)
 
 
 def _web(i, name="Same Tower Game"):
@@ -75,3 +75,32 @@ def test_name_match_does_not_hide_code_evidence():
 def test_name_match_still_leads_when_code_is_unrelated():
     db = {"원작 파일": _code_fp("org.rbxlx", 20), "My Tower Game": {"kind": "web", "name": "My Tower Game", "url": "u"}}
     assert check.check_target(_code_fp("My Tower Game.rbxlx", 1), db)["rows"][0]["orig"] == "My Tower Game"
+
+
+def test_batch_stops_on_rate_limit_from_icons(monkeypatch):
+    """check_target을 가짜로 바꾸지 않고, 아이콘 요청이 429를 받는 실제 경로를 지난다"""
+    pytest.importorskip("PIL")
+    from rbxcopycheck.similarity import image
+    from test_batch import FakeDialog
+    from rbxcopycheck.ui import batch_dialog
+    calls = []
+    monkeypatch.setattr(image, "roblox_icon_url", lambda uid: (calls.append(uid), _too_many()))
+    dlg = FakeDialog()
+    items = [{"type": "web", "rec": _web(i), "label": str(i)} for i in range(1, 11)]
+    batch_dialog.BatchDialog._run(dlg, items, {"원작": _web(99)}, None, False)
+    assert len(calls) == 1
+    assert "중단" in dlg.done[1]
+
+
+def test_search_stops_on_rate_limit(monkeypatch):
+    from rbxcopycheck.evidence import candidates
+    from rbxcopycheck.net import roblox
+    monkeypatch.setattr(roblox, "get_json", lambda url: {"searchResults": [{"contents": [{"universeId": 1, "name": "A"}]}]})
+    monkeypatch.setattr(roblox, "roblox_details", _too_many)
+    with pytest.raises(urllib.error.HTTPError):
+        roblox.roblox_search("a")
+    calls = []
+    monkeypatch.setattr(candidates, "roblox_search", lambda q, n: (calls.append(q), _too_many()))
+    sub = {"file": "Tower.rbxlx", "texts": ["Welcome to tower", "Buy speed boots"]}
+    assert candidates.find_candidates(sub) == ([], "error")
+    assert len(calls) == 1

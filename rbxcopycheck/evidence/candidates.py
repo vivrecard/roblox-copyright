@@ -1,5 +1,6 @@
 """검사 파일에서 검색어를 뽑아 Roblox에서 비슷한 게임 후보를 찾는다."""
 import re
+import urllib.error
 from pathlib import Path
 
 from ..net.roblox import roblox_search
@@ -36,6 +37,11 @@ def find_candidates(sub, per=6, maxn=8):
     for q in qs:
         try:
             games = roblox_search(q, per)
+        except urllib.error.HTTPError as e:
+            errs += 1
+            if e.code == 429:   # 제한에 걸렸으면 남은 검색어는 보내지 않는다
+                break
+            continue
         except Exception:
             errs += 1
             continue
@@ -44,4 +50,4 @@ def find_candidates(sub, per=6, maxn=8):
             if k not in seen:
                 seen.add(k)
                 out.append(g)
-    return out[:maxn], ("error" if errs == len(qs) else "ok")
+    return out[:maxn], ("error" if errs and not out else "ok")

@@ -1,5 +1,6 @@
 """Roblox 공개 API: 게임 검색, 상세 정보, 아이콘 주소."""
 import re
+import urllib.error
 import urllib.parse
 import uuid
 
@@ -42,6 +43,10 @@ def roblox_search(q, limit=10):
         return []
     try:
         by = roblox_details(ids)
+    except urllib.error.HTTPError as e:
+        if e.code == 429:   # 요청 제한은 숨기지 않는다. 숨기면 부르는 쪽이 계속 요청한다
+            raise
+        by = {}
     except Exception:
         by = {}
     return [by.get(i) or fallback[i] for i in ids]
