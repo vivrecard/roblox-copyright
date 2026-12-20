@@ -30,10 +30,11 @@ def file_facts(sub, org):
     scripts = []
     for s in sub["scripts"]:
         ls = lines_of(s["source"])
-        best = max(((len(ls & lo), op) for op, lo in o_sets), default=(0, None))
-        if best[0] >= 2:
-            common = sorted(ls & dict(o_sets)[best[1]], key=len, reverse=True)
-            scripts.append({"path": s["path"], "orig_path": best[1], "lines": best[0], "examples": common[:3]})
+        # 경로가 같은 원작 스크립트가 여럿일 수 있어, 경로로 다시 찾지 않고 겹친 줄을 함께 들고 다닌다
+        op, common = max(((op, ls & lo) for op, lo in o_sets), key=lambda x: len(x[1]), default=(None, set()))
+        if len(common) >= 2:
+            scripts.append({"path": s["path"], "orig_path": op, "lines": len(common),
+                            "examples": sorted(common, key=lambda l: (-len(l), l))[:3]})
     scripts.sort(key=lambda x: -x["lines"])
     return {"assets": assets, "structure": struct, "texts": texts, "scripts": scripts[:5]}
 

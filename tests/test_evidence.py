@@ -99,3 +99,15 @@ def test_file_matched_by_public_info_is_not_judged_as_code():
     lvl, why = strength(item)
     assert lvl == "mid"
     assert not any("코드" in w for w in why)
+
+
+def test_same_path_scripts_keep_matching_examples():
+    """N5: 원작에 같은 경로의 스크립트가 둘이면 '똑같은 코드 줄' 예시가 비거나 다른 스크립트 것으로 나오던 문제"""
+    from rbxcopycheck.evidence.facts import file_facts
+    def fp(*sources):
+        return {"assets": [], "structure": [], "texts": [],
+                "scripts": [{"path": "/Script:Main", "source": s} for s in sources]}
+    copied = "spawnRareDragon(player)\ngrantSeasonReward(player)"
+    facts = file_facts(fp(copied), fp(copied, "openShopWindow(player)\ncloseShopWindow(player)"))
+    assert facts["scripts"][0]["lines"] == 2
+    assert set(facts["scripts"][0]["examples"]) == set(copied.splitlines())
