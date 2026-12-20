@@ -25,3 +25,21 @@ def test_file_facts_are_kept_when_name_match_leads():
     assert len(out["facts"]["assets"]) == 5 and out["facts"]["scripts"][0]["lines"] == 10
     assert out["facts_orig"] == "파일 원작"
     assert len(facts_lines({"type": "file", **out})) == 2
+
+
+def test_icon_server_rate_limit_is_not_hidden(monkeypatch):
+    """아이콘 주소는 roblox.com이 아니라 tr.rbxcdn.com이다"""
+    pytest.importorskip("PIL")
+    from rbxcopycheck.similarity import image
+
+    def fail_from(host):
+        def fail(url):
+            raise urllib.error.HTTPError(f"https://{host}/a.png", 429, "Too Many Requests", None, None)
+        monkeypatch.setattr(image, "fetch_image", fail)
+    a, b = {"image": "x"}, {"image": "y"}
+    fail_from("tr.rbxcdn.com")
+    with pytest.raises(urllib.error.HTTPError):
+        image.image_fact(a, b)
+    for other in ("images.example.com", "notroblox.com"):   # 원작의 다른 사이트 그림이면 그 비교만 건너뛴다
+        fail_from(other)
+        assert image.image_fact(a, b) is None
