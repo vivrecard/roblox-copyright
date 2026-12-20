@@ -287,13 +287,13 @@ class BatchDialog(tk.Toplevel):
         d.insert("end", f"[확인된 사실 - 원작 '{top['orig']}' 기준]\n", "head")
         d.insert("end", ("\n".join(fl) if fl else "• 객관적으로 확인된 일치 요소가 없습니다") + "\n\n")
         d.insert("end", "[자동 점수 - 추정]\n", "head")
+        pct = lambda v: "-" if v is None else f"{v:.0%}"
         for row in r["rows"][:3]:
             x = row["res"]
             if row["mode"].startswith("코드"):
-                d.insert("end", f"■ {row['orig']}: {row['score']*100:.0f}% (코드 {x['code']}, 구조 {x['structure']}, 에셋 {x['assets']})\n")
+                d.insert("end", f"■ {row['orig']}: {row['score']*100:.0f}% (코드 {pct(x['code'])}, 구조 {pct(x['structure'])}, 에셋 {pct(x['assets'])})\n")
             else:
-                ds = "-" if x.get("desc") is None else f"{x['desc']:.0%}"
-                d.insert("end", f"■ {row['orig']}: {row['score']*100:.0f}% (이름 {x['name']:.0%}, 설명 {ds}) - 공개 정보만 비교\n")
+                d.insert("end", f"■ {row['orig']}: {row['score']*100:.0f}% (이름 {x['name']:.0%}, 설명 {pct(x.get('desc'))}) - 공개 정보만 비교\n")
         if r.get("skipped"):
             d.insert("end", "제외: " + ", ".join(r["skipped"]) + "\n")
         if r.get("ai"):

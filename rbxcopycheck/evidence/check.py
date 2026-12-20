@@ -1,7 +1,7 @@
 """대상 하나(파일 또는 공개 게임)를 모든 원작과 대조한다."""
-import re
 
 from ..ai.client import ai_ready
+from ..ai.estimate import split_estimate
 from ..ai.prompts import ai_cross_check, ai_meta_check
 from ..engine.compare import compare
 from ..similarity.meta import meta_score, orig_profile, same_creator, same_game, target_profile
@@ -43,9 +43,8 @@ def check_target(t, db, cfg=None, ai_min=0.0, img_min=0.3):
                 text = ai_cross_check(cfg, t, results, webs)
             else:
                 text = ai_meta_check(cfg, t, rows, db)
-            m = re.search(r"AI_ESTIMATE:\s*(\d{1,3})", text or "")
-            if m:
-                out["ai_est"] = min(100, int(m.group(1)))
-                text = re.sub(r"AI_ESTIMATE:[^\n]*\n?", "", text, count=1).strip()
+            est, text = split_estimate(text)
+            if est is not None:
+                out["ai_est"] = est
             out["ai"] = text
     return out

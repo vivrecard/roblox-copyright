@@ -19,21 +19,30 @@ def _norm_line(l):
     return re.sub(r"\s+", " ", re.sub(r"--.*$", "", l)).strip()
 
 
+# Roblox 스크립트라면 거의 다 쓰는 줄. 똑같아도 베꼈다는 근거가 되지 못해 '확인된 사실'에서 뺀다 (점수 계산에는 그대로 쓴다)
+_IDIOM_RE = re.compile(
+    r"""local \w+ = (?:game:GetService\(["']\w+["']\)"""
+    r"""|(?:game\.)?\w+\.LocalPlayer"""
+    r"""|\w+:GetPlayerFromCharacter\(\w+\.Parent\));?"""
+    r"""|while true do""")
+
+
 def file_facts(sub, org):
     """검사 파일과 원작 파일에서 '똑같은' 요소를 그대로 뽑는다"""
     assets = sorted(set(sub["assets"]) & set(org["assets"]))
     struct = sorted(set(sub["structure"]) & set(org["structure"]))
     low = lambda ts: {t.strip().lower() for t in ts if len(t.strip()) >= 4}
     texts = sorted(low(sub.get("texts", [])) & low(org.get("texts", [])))
-    lines_of = lambda src: {x for x in (_norm_line(l) for l in src.splitlines()) if len(x) >= 12}
+    lines_of = lambda src: {x for x in (_norm_line(l) for l in src.splitlines()) if len(x) >= 12 and not _IDIOM_RE.fullmatch(x)}
     o_sets = [(o["path"], lines_of(o["source"])) for o in org["scripts"]]
     scripts = []
     for s in sub["scripts"]:
         ls = lines_of(s["source"])
-        best = max(((len(ls & lo), op) for op, lo in o_sets), default=(0, None))
-        if best[0] >= 2:
-            common = sorted(ls & dict(o_sets)[best[1]], key=len, reverse=True)
-            scripts.append({"path": s["path"], "orig_path": best[1], "lines": best[0], "examples": common[:3]})
+        # 경로가 같은 원작 스크립트가 여럿일 수 있어, 경로로 다시 찾지 않고 겹친 줄을 함께 들고 다닌다
+        op, common = max(((op, ls & lo) for op, lo in o_sets), key=lambda x: len(x[1]), default=(None, set()))
+        if len(common) >= 2:
+            scripts.append({"path": s["path"], "orig_path": op, "lines": len(common),
+                            "examples": sorted(common, key=lambda l: (-len(l), l))[:3]})
     scripts.sort(key=lambda x: -x["lines"])
     return {"assets": assets, "structure": struct, "texts": texts, "scripts": scripts[:5]}
 

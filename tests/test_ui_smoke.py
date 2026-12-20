@@ -112,3 +112,16 @@ def test_blank_original_name_is_rejected(app, fx, monkeypatch):
     assert not list(app_mod.DB_DIR.glob("*.json")) if app_mod.DB_DIR.exists() else True
     assert app.listbox.size() == 0
     assert shown, "빈 이름은 안내 후 거부해야 한다"
+
+
+def test_batch_detail_shows_percent(app, fx):
+    """B12: 일괄 검사 상세에 '코드 0.1, 에셋 None'처럼 계산값이 그대로 나오던 버그"""
+    from rbxcopycheck.engine.fingerprint import fingerprint
+    from rbxcopycheck.evidence.check import check_target
+    from rbxcopycheck.ui.batch_dialog import BatchDialog
+    out = check_target(fingerprint(fx("unrelated.rbxlx")), {"원작": fingerprint(fx("original.rbxlx"))})
+    dlg = BatchDialog(app)
+    dlg._render({"label": "unrelated", "type": "file", **out})
+    text = dlg.detail.get("1.0", "end")
+    dlg.destroy()
+    assert "코드 10%, 구조 0%, 에셋 -" in text

@@ -1,5 +1,6 @@
 """공용 HTTP 유틸: 요청 속도 제한, JSON 조회, 안전한 주소 검사, 본문 추출."""
 import html
+import http.client
 import ipaddress
 import json
 import re
@@ -36,15 +37,21 @@ def get_json(url, timeout=15):
         return json.loads(r.read())
 
 
+def _check_ip(text):
+    """인터넷에 공개된 주소가 아니면 거부한다 (localhost, 사설 IP, 통신사 공유 대역, 멀티캐스트 등)"""
+    ip = ipaddress.ip_address(text.split("%")[0])
+    ip = getattr(ip, "ipv4_mapped", None) or ip  # ::ffff:127.0.0.1 처럼 IPv6로 감싼 주소
+    if not ip.is_global or ip.is_multicast:
+        raise ValueError("내부 주소는 열 수 없습니다")
+
+
 def safe_url(url):
     """http(s)만 허용, 내부망(localhost, 사설 IP) 주소는 거부"""
     u = urllib.parse.urlparse(url)
     if u.scheme not in ("http", "https") or not u.hostname:
         raise ValueError("http(s) 링크만 지원합니다")
     for info in socket.getaddrinfo(u.hostname, None):
-        ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-            raise ValueError("내부 주소는 열 수 없습니다")
+        _check_ip(info[4][0])
 
 
 def html_to_text(raw):
@@ -67,7 +74,51 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_OPENER = urllib.request.build_opener(_SafeRedirect)
+def _connect_checked(address, timeout=None, source_address=None):
+    """이름을 한 번만 조회해 검사한 IP로 바로 접속한다.
+    검사와 접속이 이름을 따로 조회하면 그 사이에 답을 내부 IP로 바꿔(DNS 재바인딩) 차단을 피할 수 있다"""
+    ips = [info[4][0] for info in socket.getaddrinfo(*address, type=socket.SOCK_STREAM)]
+    for ip in ips:
+        _check_ip(ip)
+    error = OSError("주소를 찾을 수 없습니다")
+    for ip in dict.fromkeys(ips):
+        try:
+            return socket.create_connection((ip, address[1]), timeout, source_address)
+        except OSError as e:
+            error = e
+    raise error
+
+
+class _CheckedHTTP(http.client.HTTPConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect_checked
+
+
+class _CheckedHTTPS(http.client.HTTPSConnection):
+    """접속만 IP로 하고, 인증서는 원래 이름(self.host)으로 확인한다"""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect_checked
+
+
+def _uses_proxy(req):
+    """프록시를 쓰면 접속 상대가 프록시(대개 내부 주소)이고 이름 조회도 프록시가 하므로 IP를 고정하지 않는다"""
+    return bool(req.has_proxy() or req._tunnel_host)
+
+
+class _CheckedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return super().http_open(req) if _uses_proxy(req) else self.do_open(_CheckedHTTP, req)
+
+
+class _CheckedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return super().https_open(req) if _uses_proxy(req) else self.do_open(_CheckedHTTPS, req)
+
+
+_OPENER = urllib.request.build_opener(_SafeRedirect, _CheckedHTTPHandler, _CheckedHTTPSHandler)
 
 
 def open_safe(url, accept, timeout=15):
