@@ -40,7 +40,7 @@ function skip(s,d){if(P[s]&&P[s].getCurrentTime)P[s].seekTo(Math.max(0,P[s].getC
 const fmt=t=>{t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60,p=n=>String(n).padStart(2,'0');return h?h+':'+p(m)+':'+p(s):p(m)+':'+p(s)};
 function info(s){const p=P[s];if(!p||!p.getVideoData)return null;const d=p.getVideoData();return{id:V[s]||d.video_id,title:d.title||'',t:p.getCurrentTime()}}
 function mark(){const o=info('orig'),t=info('target');if(!o||!t){say('두 영상을 모두 불러온 뒤 눌러 주세요');return}
- M.push({orig_t:o.t,target_t:t.t,note:document.getElementById('note').value.trim()});
+ M.push({orig_id:o.id,target_id:t.id,orig_t:o.t,target_t:t.t,note:document.getElementById('note').value.trim()});
  const d=document.createElement('div');d.textContent='원작 '+fmt(o.t)+' ↔ 의심 '+fmt(t.t)+'  '+M[M.length-1].note;document.getElementById('marks').appendChild(d);say('');}
 function pack(){const o=info('orig'),t=info('target');return{videos:{orig:o&&{id:o.id,title:o.title},target:t&&{id:t.id,title:t.title}},marks:M,
  checked_idx:[...document.querySelectorAll('.c:checked')].map(e=>+e.value),note:document.getElementById('memo').value.trim()}}

@@ -104,3 +104,20 @@ def test_search_stops_on_rate_limit(monkeypatch):
     sub = {"file": "Tower.rbxlx", "texts": ["Welcome to tower", "Buy speed boots"]}
     assert candidates.find_candidates(sub) == ([], "error")
     assert len(calls) == 1
+
+
+def test_video_mark_keeps_the_video_it_was_made_on():
+    from rbxcopycheck.ui.video_dialog import VideoCompareDialog
+    dlg = VideoCompareDialog.__new__(VideoCompareDialog)
+    dlg.item, dlg.on_apply = {}, None
+    a, b, c = "A" * 11, "B" * 11, "C" * 11
+    dlg._finish({"videos": {"orig": {"id": b}, "target": {"id": c}}, "marks": [
+        {"orig_id": a, "target_id": c, "orig_t": 100, "target_t": 5}, {"orig_id": "<bad>", "target_id": c, "orig_t": 1, "target_t": 2}]})
+    marks = dlg.item["play_evidence"]["marks"]
+    assert len(marks) == 1
+    assert a in marks[0]["orig_url"] and c in marks[0]["target_url"]
+
+
+def test_video_page_records_video_ids_with_mark():
+    from rbxcopycheck.webview.video_html import VIDEO_HTML
+    assert "orig_id:o.id,target_id:t.id" in VIDEO_HTML
