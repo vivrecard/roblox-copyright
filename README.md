@@ -162,7 +162,7 @@ tests/                    pytest, 샘플 rbxlx는 tests/fixtures/
 
 - macOS에서 실행 (빌드는 Actions에서 성공, 실행은 Mac이 없어 확인 못 함)
 - 실제 Ollama와 Claude API 호출 (테스트는 가짜 응답으로만 돕니다). Roblox, Steam, 웹 검색은 2026-12-20에 실제로 호출해 확인했습니다
-- 영상 대조 창의 실제 재생. 원작 등록, 파일 검사, 일괄 검사, 제보 초안은 스크립트로 앱 화면을 움직여 확인했습니다
+- 영상 대조 창의 실제 재생. 영상 창과 내장 브라우저 창이 열리고 앱과 통신하는 것까지는 확인했습니다. 원작 등록, 파일 검사, 일괄 검사, 제보 초안은 스크립트로 앱 화면을 움직여 확인했습니다
 - Roblox Studio에서 저장한 실제 게임 파일의 점수와, 일부만 베낀 게임의 점수. 샘플과 템플릿 구조를 흉내 낸 파일로만 확인했습니다
 
 ## 개발 과정 기록
@@ -175,7 +175,7 @@ tests/                    pytest, 샘플 rbxlx는 tests/fixtures/
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): 브랜치 전략, 커밋 규칙, 글쓰기 규칙
 - [CLAUDE.md](CLAUDE.md), [.claude/skills/commit-convention](.claude/skills/commit-convention/SKILL.md): AI 도구에게 준 지침과 스킬
-- [docs/AI_USAGE.md](docs/AI_USAGE.md): AI를 어떻게 썼고, AI가 틀렸을 때 어떻게 바로잡았는지
+- [docs/AI_USAGE.md](docs/AI_USAGE.md): AI를 어떻게 썼고(Skill, MCP 포함), AI가 틀렸을 때 어떻게 바로잡았는지
 - [CHANGELOG.md](CHANGELOG.md): 변경 기록
 
 ## 알려진 한계

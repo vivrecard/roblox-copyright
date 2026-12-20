@@ -22,7 +22,7 @@
 | 테스트 경고 | 0건 (9턴까지 8건. B7 수정으로 사라짐) |
 | CI | PR마다 Ubuntu와 Windows에서 pytest 실행. 3턴 이후 PR 모두 통과. Ubuntu는 화면이 없어 화면 테스트를 건너뜀(9턴: 68개 통과, 4개 건너뜀. Windows는 72개 통과) |
 | 실행 파일 빌드 | 됨 (2026-12-19). 로컬 Windows 11에서 exe 약 37MB, 110초, 실행 시 메인 창 뜸. Actions `build` 첫 실행에서 Windows와 macOS 모두 성공(1분 8초, 압축 21.4MB와 55.8MB). macOS 앱 실행은 미확인 |
-| 앱 실행 | 됨 (2026-12-20 재확인). 원작 등록, 파일 검사, 일괄 검사, 제보 초안까지 콜백 오류 0건. 화면은 `docs/images/turn11_main_window.png` (9턴 화면은 `turn09_main_window.png`) |
+| 앱 실행 | 됨 (2026-12-20 재확인). 원작 등록, 파일 검사, 일괄 검사, 제보 초안까지 콜백 오류 0건. 영상 창과 내장 브라우저 창이 열리는 것도 확인. 화면은 `docs/images/turn11_main_window.png` (9턴 화면은 `turn09_main_window.png`) |
 
 샘플 파일로 잰 복제율 (원작은 `tests/fixtures/original.rbxlx`):
 
