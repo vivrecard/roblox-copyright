@@ -159,3 +159,25 @@ def test_batch_video_result_after_rerun_is_ignored(app, fx):
     dlg._refresh(new)
     assert "새것" in dlg.detail.get("1.0", "end")
     dlg.destroy()
+
+
+def test_weak_evidence_keeps_report_locked(app):
+    """의심도 30% 미만이고 뒷받침할 근거가 없으면 확인란에 체크해도 제보 버튼이 켜지지 않는다"""
+    from rbxcopycheck.ui.report_dialog import ReportDialog
+    item = web_item()
+    item["rows"][0].update(score=0.29, res={"name": 0.4, "desc": None})
+    dlg = ReportDialog(app, item)
+    dlg.ok.set(True)
+    dlg.role.set("owner")
+    dlg._gate()
+    dlg._regen()
+    assert all(b.instate(["disabled"]) for b in dlg.btns)
+    dlg.destroy()
+
+
+def test_batch_results_are_sorted_by_score(app):
+    from rbxcopycheck.ui.batch_dialog import BatchDialog
+    dlg = BatchDialog(app)
+    dlg._done([{"label": str(s), "type": "web", "error": "x", "rows": [], "score": s} for s in (0.2, 0.9, 0.5)], "")
+    assert [dlg.tree.item(i, "values")[0] for i in dlg.tree.get_children()] == ["0.9", "0.5", "0.2"]
+    dlg.destroy()
