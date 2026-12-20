@@ -230,8 +230,12 @@ class BatchDialog(tk.Toplevel):
         use_ai = self.app.use_ai.get()
         items = list(self.queue)
         self.btn_run.state(["disabled"]); self.prog.config(maximum=len(items), value=0)
-        self.tree.delete(*self.tree.get_children()); self.detail.delete("1.0", "end")
+        self._clear_results()
         threading.Thread(target=self._run, args=(items, db, cfg, use_ai), daemon=True).start()
+
+    def _clear_results(self):
+        self.results = []
+        self.tree.delete(*self.tree.get_children()); self.detail.delete("1.0", "end")
 
     def _run(self, items, db, cfg, use_ai):
         results, note = [], ""
@@ -318,26 +322,32 @@ class BatchDialog(tk.Toplevel):
         sel = self.tree.selection()
         if not sel:
             self._say("결과에서 항목을 먼저 선택하세요")
-            return None, None
-        return int(sel[0]), self.results[int(sel[0])]
+            return None
+        return self.results[int(sel[0])]
 
     def play(self):
-        idx, r = self._selected()
+        r = self._selected()
         if r is None:
             return
         if not r.get("rows") or not r.get("orig"):
             messagebox.showinfo("안내", "비교할 원작이 있는 항목만 영상 대조를 할 수 있어요.", parent=self)
             return
-        VideoCompareDialog(self.app, r, on_apply=lambda: self._refresh(idx))
+        VideoCompareDialog(self.app, r, on_apply=lambda: self._refresh(r))
 
-    def _refresh(self, idx):
-        r = self.results[idx]
+    def _refresh(self, r):
+        if not self.winfo_exists():
+            return
+        # 영상 창을 열어 둔 사이 다시 검사하면 순서가 바뀌므로 번호가 아니라 항목 자체로 찾는다
+        idx = next((i for i, x in enumerate(self.results) if x is r), None)
+        if idx is None:
+            self._say("다시 검사하기 전의 결과라 영상 근거를 반영하지 않았습니다. 새 결과에서 영상 대조를 다시 해 주세요")
+            return
         vals, tags = self._row_values(r)
         self.tree.item(str(idx), values=vals, tags=tags)
         self._render(r)
 
     def report(self):
-        idx, r = self._selected()
+        r = self._selected()
         if r is None:
             return
         if r.get("type") != "web" or not r.get("rows") or not r.get("orig"):

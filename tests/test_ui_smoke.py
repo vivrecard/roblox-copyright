@@ -143,3 +143,19 @@ def test_batch_queue_limit_and_blank_count(app, tmp_path, monkeypatch):
     dlg.discover()
     assert len(asked) == 1
     dlg.destroy()
+
+
+def test_batch_video_result_after_rerun_is_ignored(app, fx):
+    """일괄 검사를 다시 돌린 뒤 이전 영상 창에서 저장하면 다른 항목이 새로 고쳐지던 문제"""
+    from rbxcopycheck.ui.batch_dialog import BatchDialog
+    row = lambda n: {"label": n, "type": "file", "error": "x", "rows": [], "score": 0.0}
+    dlg = BatchDialog(app)
+    old, new = row("이전"), row("새것")
+    dlg._done([old], "")
+    dlg._clear_results()
+    dlg._done([new], "")
+    dlg._refresh(old)
+    assert "이전" not in dlg.detail.get("1.0", "end")
+    dlg._refresh(new)
+    assert "새것" in dlg.detail.get("1.0", "end")
+    dlg.destroy()
