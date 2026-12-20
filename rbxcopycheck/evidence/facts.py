@@ -19,13 +19,21 @@ def _norm_line(l):
     return re.sub(r"\s+", " ", re.sub(r"--.*$", "", l)).strip()
 
 
+# Roblox 스크립트라면 거의 다 쓰는 줄. 똑같아도 베꼈다는 근거가 되지 못해 '확인된 사실'에서 뺀다 (점수 계산에는 그대로 쓴다)
+_IDIOM_RE = re.compile(
+    r"""local \w+ = (?:game:GetService\(["']\w+["']\)"""
+    r"""|(?:game\.)?\w+\.LocalPlayer"""
+    r"""|\w+:GetPlayerFromCharacter\(\w+\.Parent\));?"""
+    r"""|while true do""")
+
+
 def file_facts(sub, org):
     """검사 파일과 원작 파일에서 '똑같은' 요소를 그대로 뽑는다"""
     assets = sorted(set(sub["assets"]) & set(org["assets"]))
     struct = sorted(set(sub["structure"]) & set(org["structure"]))
     low = lambda ts: {t.strip().lower() for t in ts if len(t.strip()) >= 4}
     texts = sorted(low(sub.get("texts", [])) & low(org.get("texts", [])))
-    lines_of = lambda src: {x for x in (_norm_line(l) for l in src.splitlines()) if len(x) >= 12}
+    lines_of = lambda src: {x for x in (_norm_line(l) for l in src.splitlines()) if len(x) >= 12 and not _IDIOM_RE.fullmatch(x)}
     o_sets = [(o["path"], lines_of(o["source"])) for o in org["scripts"]]
     scripts = []
     for s in sub["scripts"]:
